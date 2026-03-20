@@ -27,14 +27,15 @@ export default function FilesView({ workspace, user, member, allMembers }) {
   const [activeTab,     setActiveTab]     = useState('all'); // 'all' | 'recent' | 'shared'
   const [newFolderName, setNewFolderName] = useState('');
   const [showNewFolder, setShowNewFolder] = useState(false);
+  const [folderVisibility, setFolderVisibility] = useState('private'); // 'private' | 'organization'
 
   const wsId = workspace?.id;
 
-  /* ── Load folders ── only show: own + explicitly shared with me ── */
+  /* ── Load folders ── own + organization + explicitly shared ── */
   const loadFolders = useCallback(async () => {
     if (!wsId || !user?.id) return;
 
-    // 1. Folders the current user created
+    // 1. Folders the current user created (any visibility)
     const { data: owned } = await supabase
       .from('workspace_folders')
       .select('*')
@@ -42,7 +43,15 @@ export default function FilesView({ workspace, user, member, allMembers }) {
       .eq('created_by', user.id)
       .order('name');
 
-    // 2. Folder IDs shared with this user via file_shares
+    // 2. Organization folders created by others (visible to all workspace members)
+    const { data: orgFolders } = await supabase
+      .from('workspace_folders')
+      .select('*')
+      .eq('workspace_id', wsId)
+      .eq('visibility', 'organization')
+      .order('name');
+
+    // 3. Explicitly shared private folders
     const { data: sharedLinks } = await supabase
       .from('file_shares')
       .select('entity_id')
@@ -60,12 +69,13 @@ export default function FilesView({ workspace, user, member, allMembers }) {
       sharedFolders = data ?? [];
     }
 
-    // Merge, dedup
-    const ownedIds = new Set((owned ?? []).map(f => f.id));
-    setFolders([
-      ...(owned ?? []),
-      ...sharedFolders.filter(f => !ownedIds.has(f.id)),
-    ]);
+    // Merge, dedup by id
+    const seen = new Set();
+    const merged = [];
+    for (const f of [...(owned ?? []), ...(orgFolders ?? []), ...sharedFolders]) {
+      if (!seen.has(f.id)) { seen.add(f.id); merged.push(f); }
+    }
+    setFolders(merged);
   }, [wsId, user?.id]);
 
   /* ── Load files ── only show: own + explicitly shared with me ── */
@@ -147,11 +157,13 @@ export default function FilesView({ workspace, user, member, allMembers }) {
       name,
       parent_id: activeFolderId ?? null,
       created_by: user.id,
+      visibility: folderVisibility,
     }).select().single();
     if (data) {
       setFolders(prev => [...prev, data]);
       setNewFolderName('');
       setShowNewFolder(false);
+      setFolderVisibility('private');
     }
   };
 
@@ -290,18 +302,44 @@ export default function FilesView({ workspace, user, member, allMembers }) {
 
         {/* New folder input */}
         {showNewFolder && (
-          <div style={{ padding: '0 20px 12px', display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input
-              className="finput"
-              style={{ maxWidth: 260 }}
-              placeholder="Folder name"
-              value={newFolderName}
-              onChange={e => setNewFolderName(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && createFolder()}
-              autoFocus
-            />
-            <button className="btn btn-primary" style={{ padding: '6px 14px', fontSize: 12 }} onClick={createFolder}>Create</button>
-            <button className="btn btn-ghost" style={{ padding: '6px 14px', fontSize: 12 }} onClick={() => { setShowNewFolder(false); setNewFolderName(''); }}>Cancel</button>
+          <div style={{ padding: '0 20px 12px' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                className="finput"
+                style={{ maxWidth: 240 }}
+                placeholder="Folder name"
+                value={newFolderName}
+                onChange={e => setNewFolderName(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && createFolder()}
+                autoFocus
+              />
+              {/* Visibility toggle */}
+              <div className="folder-vis-toggle">
+                <button
+                  className={`folder-vis-btn${folderVisibility === 'private' ? ' active' : ''}`}
+                  onClick={() => setFolderVisibility('private')}
+                  title="Only you can see this folder"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  Private
+                </button>
+                <button
+                  className={`folder-vis-btn${folderVisibility === 'organization' ? ' active' : ''}`}
+                  onClick={() => setFolderVisibility('organization')}
+                  title="All workspace members can see this folder"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  Organization
+                </button>
+              </div>
+              <button className="btn btn-primary" style={{ padding: '6px 14px', fontSize: 12 }} onClick={createFolder}>Create</button>
+              <button className="btn btn-ghost" style={{ padding: '6px 14px', fontSize: 12 }} onClick={() => { setShowNewFolder(false); setNewFolderName(''); setFolderVisibility('private'); }}>Cancel</button>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 5 }}>
+              {folderVisibility === 'private'
+                ? 'Only you can see this folder. Share it manually with specific people.'
+                : 'All members of this workspace can see and access this folder.'}
+            </div>
           </div>
         )}
 

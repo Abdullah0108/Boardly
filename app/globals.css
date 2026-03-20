@@ -2506,3 +2506,10 @@ html, body { height: 100%; }
 .share-perm-select { font-size: 12px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; outline: none; font-family: var(--sans); }
 .share-remove-btn { color: var(--text3); padding: 4px; border-radius: 5px; }
 .share-remove-btn:hover { color: var(--red); background: var(--surface3); }
+
+/* ── Folder visibility toggle ── */
+.folder-vis-toggle { display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; flex-shrink: 0; }
+.folder-vis-btn { display: flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 11px; font-weight: 500; color: var(--text3); background: var(--surface2); border: none; cursor: pointer; transition: background .15s, color .15s; font-family: var(--sans); }
+.folder-vis-btn:first-child { border-right: 1px solid var(--border); }
+.folder-vis-btn:hover { background: var(--surface3); color: var(--text2); }
+.folder-vis-btn.active { background: var(--accent); color: #fff; }

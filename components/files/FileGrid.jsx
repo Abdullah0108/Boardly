@@ -1,7 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove, IconUsers } from '@/components/icons';
+import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove, IconUsers, IconLock } from '@/components/icons';
+
+const OrgBadge = () => (
+  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ opacity: 0.5 }}>
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+  </svg>
+);
 import ShareModal from './ShareModal';
 
 /* ── File type helpers ── */
@@ -251,7 +258,13 @@ export default function FileGrid({
         {folders.map(f => (
           <div key={f.id} className="file-row folder-row" onClick={() => onFolderClick(f)}>
             <div className="file-row-icon" style={{ color: '#f59e0b' }}><IconFolder size={16} /></div>
-            <div className="file-row-name">{f.name}</div>
+            <div className="file-row-name" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              {f.name}
+              {f.visibility === 'organization'
+                ? <OrgBadge />
+                : <IconLock size={9} style={{ opacity: 0.35 }} />
+              }
+            </div>
             <div className="file-row-type">Folder</div>
             <div className="file-row-size">—</div>
             <div className="file-row-date">{fmtDate(f.created_at)}</div>
@@ -317,7 +330,10 @@ export default function FileGrid({
             <div className="file-card-body">
               <div className="file-card-name" title={f.name}>{f.name}</div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div className="file-card-meta">Folder</div>
+                <div className="file-card-meta" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {f.visibility === 'organization' ? <OrgBadge /> : <IconLock size={9} style={{ opacity: 0.35 }} />}
+                  {f.visibility === 'organization' ? 'Organization' : 'Private'}
+                </div>
                 <button
                   className="ibtn"
                   title="Share"
