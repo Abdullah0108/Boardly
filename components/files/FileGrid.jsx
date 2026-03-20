@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove } from '@/components/icons';
+import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove, IconUsers } from '@/components/icons';
+import ShareModal from './ShareModal';
 
 /* ── File type helpers ── */
 export function fileIcon(mimeType = '', name = '') {
@@ -31,7 +32,7 @@ function fmtDate(ts) {
 }
 
 /* ── Context menu ── */
-function FileContextMenu({ file, folders, onDelete, onRename, onMove, onClose }) {
+function FileContextMenu({ file, folders, onDelete, onRename, onMove, onShare, onClose }) {
   const [movingTo, setMovingTo] = useState(false);
 
   return (
@@ -43,6 +44,9 @@ function FileContextMenu({ file, folders, onDelete, onRename, onMove, onClose })
         </button>
         <button onClick={() => setMovingTo(true)}>
           <IconMove size={12} /> Move to…
+        </button>
+        <button onClick={() => { onShare(file); onClose(); }}>
+          <IconUsers size={12} /> Share
         </button>
         <a
           href={file.url}
@@ -75,7 +79,7 @@ function FileContextMenu({ file, folders, onDelete, onRename, onMove, onClose })
 }
 
 /* ── Grid card ── */
-function FileCard({ file, isSelected, onClick, onDelete, onRename, onMove, folders }) {
+function FileCard({ file, isSelected, onClick, onDelete, onRename, onMove, onShare, folders }) {
   const [ctx, setCtx] = useState(false);
   const [renamingInline, setRenamingInline] = useState(false);
   const [renameVal, setRenameVal] = useState(file.name);
@@ -127,6 +131,7 @@ function FileCard({ file, isSelected, onClick, onDelete, onRename, onMove, folde
           onDelete={onDelete}
           onRename={(f) => { setRenamingInline(true); setRenameVal(f.name); }}
           onMove={onMove}
+          onShare={onShare}
           onClose={() => setCtx(false)}
         />
       )}
@@ -135,7 +140,7 @@ function FileCard({ file, isSelected, onClick, onDelete, onRename, onMove, folde
 }
 
 /* ── List row ── */
-function FileRow({ file, isSelected, onClick, onDelete, onRename, onMove, folders, allMembers }) {
+function FileRow({ file, isSelected, onClick, onDelete, onRename, onMove, onShare, folders, allMembers }) {
   const [ctx, setCtx] = useState(false);
   const [renamingInline, setRenamingInline] = useState(false);
   const [renameVal, setRenameVal] = useState(file.name);
@@ -181,6 +186,7 @@ function FileRow({ file, isSelected, onClick, onDelete, onRename, onMove, folder
           onDelete={onDelete}
           onRename={(f) => { setRenamingInline(true); setRenameVal(f.name); }}
           onMove={onMove}
+          onShare={onShare}
           onClose={() => setCtx(false)}
         />
       )}
@@ -203,7 +209,10 @@ export default function FileGrid({
   onRename,
   onMove,
   currentUserId,
+  workspaceId,
 }) {
+  const [shareTarget, setShareTarget] = useState(null); // { id, name, type: 'file'|'folder' }
+
   if (loading) {
     return (
       <div className="files-grid-loading">
@@ -246,7 +255,16 @@ export default function FileGrid({
             <div className="file-row-type">Folder</div>
             <div className="file-row-size">—</div>
             <div className="file-row-date">{fmtDate(f.created_at)}</div>
-            <div className="file-row-owner">—</div>
+            <div className="file-row-owner">
+              <button
+                className="ibtn"
+                title="Share folder"
+                onClick={e => { e.stopPropagation(); setShareTarget({ id: f.id, name: f.name, type: 'folder' }); }}
+                style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, gap: 4, background: 'var(--surface2)', border: '1px solid var(--border)' }}
+              >
+                <IconUsers size={11} /> Share
+              </button>
+            </div>
           </div>
         ))}
         {/* Files */}
@@ -259,44 +277,87 @@ export default function FileGrid({
             onDelete={onDelete}
             onRename={onRename}
             onMove={onMove}
+            onShare={(file) => setShareTarget({ id: file.id, name: file.name, type: 'file' })}
             folders={folders_all}
             allMembers={allMembers}
           />
         ))}
+        {shareTarget && (
+          <ShareModal
+            entityType={shareTarget.type}
+            entityId={shareTarget.id}
+            entityName={shareTarget.name}
+            workspaceId={workspaceId}
+            currentUserId={currentUserId}
+            allMembers={allMembers}
+            onClose={() => setShareTarget(null)}
+          />
+        )}
       </div>
     );
   }
 
   // Grid view
   return (
-    <div className="files-grid-wrap">
-      {/* Folders */}
-      {folders.map(f => (
-        <div key={f.id} className="file-card folder-card" onClick={() => onFolderClick(f)}>
-          <div className="file-card-thumb">
-            <div className="file-card-icon" style={{ color: '#f59e0b' }}>
-              <IconFolder size={36} />
+    <>
+      <div className="files-grid-wrap">
+        {/* Folders */}
+        {folders.map(f => (
+          <div
+            key={f.id}
+            className="file-card folder-card"
+            onClick={() => onFolderClick(f)}
+            onContextMenu={e => { e.preventDefault(); setShareTarget({ id: f.id, name: f.name, type: 'folder' }); }}
+          >
+            <div className="file-card-thumb">
+              <div className="file-card-icon" style={{ color: '#f59e0b' }}>
+                <IconFolder size={36} />
+              </div>
+            </div>
+            <div className="file-card-body">
+              <div className="file-card-name" title={f.name}>{f.name}</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="file-card-meta">Folder</div>
+                <button
+                  className="ibtn"
+                  title="Share"
+                  onClick={e => { e.stopPropagation(); setShareTarget({ id: f.id, name: f.name, type: 'folder' }); }}
+                  style={{ padding: '2px 5px', borderRadius: 5, fontSize: 10, opacity: .7 }}
+                >
+                  <IconUsers size={10} />
+                </button>
+              </div>
             </div>
           </div>
-          <div className="file-card-body">
-            <div className="file-card-name" title={f.name}>{f.name}</div>
-            <div className="file-card-meta">Folder</div>
-          </div>
-        </div>
-      ))}
-      {/* Files */}
-      {files.map(f => (
-        <FileCard
-          key={f.id}
-          file={f}
-          isSelected={f.id === selectedFileId}
-          onClick={onFileClick}
-          onDelete={onDelete}
-          onRename={onRename}
-          onMove={onMove}
-          folders={folders_all}
+        ))}
+        {/* Files */}
+        {files.map(f => (
+          <FileCard
+            key={f.id}
+            file={f}
+            isSelected={f.id === selectedFileId}
+            onClick={onFileClick}
+            onDelete={onDelete}
+            onRename={onRename}
+            onMove={onMove}
+            onShare={(file) => setShareTarget({ id: file.id, name: file.name, type: 'file' })}
+            folders={folders_all}
+          />
+        ))}
+      </div>
+
+      {/* Share modal */}
+      {shareTarget && (
+        <ShareModal
+          entityType={shareTarget.type}
+          entityId={shareTarget.id}
+          entityName={shareTarget.name}
+          workspaceId={workspaceId}
+          currentUserId={currentUserId}
+          allMembers={allMembers}
+          onClose={() => setShareTarget(null)}
         />
-      ))}
-    </div>
+      )}
+    </>
   );
 }

@@ -285,6 +285,7 @@ export default function FilesView({ workspace, user, member, allMembers }) {
           onMove={onMove}
           folders_all={folders}
           currentUserId={user?.id}
+          workspaceId={wsId}
         />
       </div>
 

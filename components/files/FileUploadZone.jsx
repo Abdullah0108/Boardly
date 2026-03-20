@@ -59,9 +59,12 @@ export default function FileUploadZone({ workspaceId, folderId, userId, onUpload
       ));
     }, 200);
 
+    // Some file types (docx, xlsx, etc.) return empty file.type — fall back to octet-stream
+    const contentType = file.type || 'application/octet-stream';
+
     const { error: upErr } = await supabase.storage
       .from(BUCKET)
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, file, { contentType, upsert: false });
 
     clearInterval(progressInterval);
 
@@ -82,7 +85,7 @@ export default function FileUploadZone({ workspaceId, folderId, userId, onUpload
       storage_path: path,
       url:          publicUrl,
       size:         file.size,
-      mime_type:    file.type,
+      mime_type:    file.type || 'application/octet-stream',
       uploaded_by:  userId,
     }).select('*, file_versions(id)').single();
 
