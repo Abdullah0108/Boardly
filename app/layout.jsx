@@ -3,7 +3,7 @@ import './globals.css';
 export const metadata = {
   metadataBase: new URL('https://bordly.app'),
   title: {
-    default: 'Bordly — Team Workspace That Keeps Everyone Aligned',
+    default: 'Bordly',
     template: '%s | Bordly',
   },
   description: 'Bordly is the team workspace for tickets, personal tasks, and notes — unified in real time. Stop running your team on Slack threads.',
