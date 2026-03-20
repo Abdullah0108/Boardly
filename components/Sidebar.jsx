@@ -39,9 +39,6 @@ export default function Sidebar({
           <div className="logo-text">Bordly</div>
           <div className="logo-sub">board</div>
         </div>
-        <button className="ibtn sidebar-close" onClick={onClose} aria-label="Close menu">
-          <X />
-        </button>
       </div>
 
       {/* Org switcher — always visible, shows all orgs */}
