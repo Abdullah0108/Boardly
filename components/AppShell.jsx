@@ -781,9 +781,18 @@ export default function AppShell() {
     <AuthScreen onAuth={(u, token) => loadUserContext(u, token)} />
   );
 
-  if (!member || !workspace) return (
-    <WorkspaceSetup user={user} onDone={() => loadUserContext(user)} />
-  );
+  if (!member || !workspace) {
+    // If there's a pending invite being processed, stay on the loading screen
+    // instead of flashing WorkspaceSetup — joinViaToken is still in flight
+    if (typeof window !== 'undefined' && sessionStorage.getItem('pending_invite_token')) {
+      return (
+        <div className="loading" style={{ height: '100vh' }}>
+          <div className="spinner" /><span>Joining workspace…</span>
+        </div>
+      );
+    }
+    return <WorkspaceSetup user={user} onDone={() => loadUserContext(user)} />;
+  }
 
   return (
     <div className="app">
