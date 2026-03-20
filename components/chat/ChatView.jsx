@@ -2,14 +2,15 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { X, IconHash, IconLock, IconPin2, IconDM } from '@/components/icons';
-import ChannelList   from './ChannelList';
-import MessageList   from './MessageList';
-import ChatComposer  from './ChatComposer';
-import ThreadPanel   from './ThreadPanel';
-import PinnedPanel   from './PinnedPanel';
-import NewChannelModal from './NewChannelModal';
-import NewDMModal      from './NewDMModal';
+import { X, IconHash, IconLock, IconPin2, IconDM, IconUsers } from '@/components/icons';
+import ChannelList          from './ChannelList';
+import MessageList          from './MessageList';
+import ChatComposer         from './ChatComposer';
+import ThreadPanel          from './ThreadPanel';
+import PinnedPanel          from './PinnedPanel';
+import NewChannelModal      from './NewChannelModal';
+import NewDMModal           from './NewDMModal';
+import ChannelMembersModal  from './ChannelMembersModal';
 
 /* search SVG inline — no new icon needed */
 const SearchIcon = () => (
@@ -44,6 +45,7 @@ export default function ChatView({
   const [showPins,      setShowPins]      = useState(false);
   const [showNewCh,     setShowNewCh]     = useState(false);
   const [showNewDM,     setShowNewDM]     = useState(false);
+  const [showMembers,   setShowMembers]   = useState(false);
   const [searchQuery,   setSearchQuery]   = useState('');
   const [showSearch,    setShowSearch]    = useState(false);
   const typingChannelRef = useRef(null);
@@ -142,6 +144,36 @@ export default function ChatView({
 
   const displayName = activeChannel?.type === 'dm' ? getDmName(activeChannel) : activeChannel?.name;
 
+  // Start or open a DM with a member (called from ChannelMembersModal)
+  const startDMWith = async (target) => {
+    const existing = channels.find(c =>
+      c.type === 'dm' &&
+      (c.chat_channel_members || []).some(m => m.user_id === target.user_id)
+    );
+    if (existing) { setActiveChannelId(existing.id); return; }
+
+    const { data: dmChannel, error } = await supabase
+      .from('chat_channels')
+      .insert({
+        workspace_id: workspace.id,
+        name: `dm-${[user.id, target.user_id].sort().join('-')}`,
+        type: 'dm',
+        created_by: user.id,
+      })
+      .select()
+      .single();
+
+    if (!error) {
+      await supabase.from('chat_channel_members').insert([
+        { channel_id: dmChannel.id, user_id: user.id,         workspace_id: workspace.id },
+        { channel_id: dmChannel.id, user_id: target.user_id,  workspace_id: workspace.id },
+      ]);
+      const newCh = { ...dmChannel, chat_channel_members: [{ user_id: user.id }, { user_id: target.user_id }] };
+      setChannels(prev => prev.some(c => c.id === newCh.id) ? prev : [...prev, newCh]);
+      setActiveChannelId(dmChannel.id);
+    }
+  };
+
   return (
     <div className="chat-layout">
       {/* Channel list */}
@@ -152,6 +184,7 @@ export default function ChatView({
           setActiveChannelId(id);
           setThreadMsg(null);
           setShowPins(false);
+          setShowMembers(false);
           setSearchQuery('');
           setShowSearch(false);
         }}
@@ -180,6 +213,14 @@ export default function ChatView({
                 style={{ color: showSearch ? 'var(--accent)' : undefined }}
               >
                 <SearchIcon />
+              </button>
+              <button
+                className="ibtn"
+                title="Members"
+                onClick={() => setShowMembers(s => !s)}
+                style={{ color: showMembers ? 'var(--accent)' : undefined }}
+              >
+                <IconUsers size={14} />
               </button>
               <button
                 className="ibtn"
@@ -346,6 +387,16 @@ export default function ChatView({
             setActiveChannelId(ch.id);
           }}
           onClose={() => setShowNewDM(false)}
+        />
+      )}
+      {showMembers && activeChannel && (
+        <ChannelMembersModal
+          channel={activeChannel}
+          workspaceId={workspace.id}
+          currentUser={user}
+          allMembers={allMembers}
+          onClose={() => setShowMembers(false)}
+          onStartDM={(target) => startDMWith(target)}
         />
       )}
     </div>

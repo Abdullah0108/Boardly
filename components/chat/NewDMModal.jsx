@@ -7,8 +7,11 @@ import Avatar from '@/components/Avatar';
 
 export default function NewDMModal({ workspaceId, userId, allMembers, channels, onCreated, onClose }) {
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState('');
 
-  const targets = allMembers.filter(m => m.user_id !== userId);
+  const targets = allMembers
+    .filter(m => m.user_id !== userId)
+    .filter(m => !search || m.full_name?.toLowerCase().includes(search.toLowerCase()));
 
   const startDM = async (target) => {
     // Check if DM already exists
@@ -49,9 +52,14 @@ export default function NewDMModal({ workspaceId, userId, allMembers, channels, 
           <button className="ibtn" onClick={onClose}><X /></button>
         </div>
         <div className="modal-body">
-          <div style={{ fontSize:12, color:'var(--text3)', marginBottom:4 }}>
-            Select a team member to start a conversation
-          </div>
+          <input
+            className="finput"
+            placeholder="Search members…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            autoFocus
+            style={{ marginBottom: 10 }}
+          />
           <div className="dm-member-list">
             {targets.length === 0 && (
               <div style={{ color:'var(--text3)', fontSize:13, padding:'12px 0' }}>
