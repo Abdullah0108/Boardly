@@ -30,25 +30,78 @@ export default function FilesView({ workspace, user, member, allMembers }) {
 
   const wsId = workspace?.id;
 
-  /* ── Load folders ── */
+  /* ── Load folders ── only show: own + explicitly shared with me ── */
   const loadFolders = useCallback(async () => {
-    if (!wsId) return;
-    const { data } = await supabase
+    if (!wsId || !user?.id) return;
+
+    // 1. Folders the current user created
+    const { data: owned } = await supabase
       .from('workspace_folders')
       .select('*')
       .eq('workspace_id', wsId)
+      .eq('created_by', user.id)
       .order('name');
-    setFolders(data ?? []);
-  }, [wsId]);
 
-  /* ── Load files ── */
+    // 2. Folder IDs shared with this user via file_shares
+    const { data: sharedLinks } = await supabase
+      .from('file_shares')
+      .select('entity_id')
+      .eq('entity_type', 'folder')
+      .eq('user_id', user.id)
+      .eq('workspace_id', wsId);
+
+    const sharedIds = (sharedLinks ?? []).map(s => s.entity_id);
+    let sharedFolders = [];
+    if (sharedIds.length > 0) {
+      const { data } = await supabase
+        .from('workspace_folders')
+        .select('*')
+        .in('id', sharedIds);
+      sharedFolders = data ?? [];
+    }
+
+    // Merge, dedup
+    const ownedIds = new Set((owned ?? []).map(f => f.id));
+    setFolders([
+      ...(owned ?? []),
+      ...sharedFolders.filter(f => !ownedIds.has(f.id)),
+    ]);
+  }, [wsId, user?.id]);
+
+  /* ── Load files ── only show: own + explicitly shared with me ── */
   const loadFiles = useCallback(async () => {
-    if (!wsId) return;
+    if (!wsId || !user?.id) return;
     setLoading(true);
+
+    if (activeTab === 'shared') {
+      // "Shared with me" tab — files other people shared with this user
+      const { data: sharedLinks } = await supabase
+        .from('file_shares')
+        .select('entity_id')
+        .eq('entity_type', 'file')
+        .eq('user_id', user.id)
+        .eq('workspace_id', wsId);
+
+      const ids = (sharedLinks ?? []).map(s => s.entity_id);
+      if (!ids.length) { setFiles([]); setLoading(false); return; }
+
+      const { data } = await supabase
+        .from('workspace_files')
+        .select('*, file_versions(id)')
+        .in('id', ids)
+        .eq('is_archived', false)
+        .order('created_at', { ascending: false });
+      setFiles(data ?? []);
+      setLoading(false);
+      return;
+    }
+
+    // Own files only (recent or folder view)
     let query = supabase
       .from('workspace_files')
       .select('*, file_versions(id)')
       .eq('workspace_id', wsId)
+      .eq('uploaded_by', user.id)
       .eq('is_archived', false)
       .order('created_at', { ascending: false });
 
@@ -57,8 +110,6 @@ export default function FilesView({ workspace, user, member, allMembers }) {
       else query = query.is('folder_id', null);
     } else if (activeTab === 'recent') {
       query = query.limit(30);
-    } else if (activeTab === 'shared') {
-      query = query.neq('uploaded_by', user?.id);
     }
 
     const { data } = await query;
