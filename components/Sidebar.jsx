@@ -36,7 +36,7 @@ export default function Sidebar({
           <OrbitLogo size={14} />
         </div>
         <div>
-          <div className="logo-text">Orbit</div>
+          <div className="logo-text">Bordly</div>
           <div className="logo-sub">board</div>
         </div>
         <button className="ibtn sidebar-close" onClick={onClose} aria-label="Close menu">

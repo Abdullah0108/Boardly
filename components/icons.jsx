@@ -178,11 +178,11 @@ export const Image = () => (
 );
 
 export const OrbitLogo = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5">
-    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+    <rect width="32" height="32" rx="8" fill="#1a1916"/>
+    <circle cx="16" cy="16" r="4" fill="white"/>
+    <circle cx="16" cy="16" r="9" stroke="white" strokeWidth="2" opacity="0.55"/>
+    <circle cx="16" cy="16" r="13" stroke="white" strokeWidth="1" opacity="0.25"/>
   </svg>
 );
 

@@ -65,7 +65,7 @@ export default function AuthScreen({ onAuth }) {
       <div className="auth-card">
         <div className="auth-logo">
           <div className="auth-logo-mark"><OrbitLogo size={18} /></div>
-          <span className="auth-logo-text">Orbit</span>
+          <span className="auth-logo-text">Bordly</span>
         </div>
 
         {pendingInviteWs && (

@@ -100,7 +100,7 @@ export default function WorkspaceSetup({ user, onDone, onCancel, isModal = false
       <>
         <div className="auth-logo">
           <div className="auth-logo-mark"><OrbitLogo size={18} /></div>
-          <span className="auth-logo-text">Orbit</span>
+          <span className="auth-logo-text">Bordly</span>
         </div>
         <div className="setup-title">
           {isModal ? 'Add a workspace' : `Welcome, ${user.user_metadata?.full_name?.split(' ')[0] || 'there'}!`}
