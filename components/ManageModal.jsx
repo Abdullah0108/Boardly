@@ -17,16 +17,19 @@ export default function ManageModal({
   onTeamCreated,
   onTeamDeleted,
   onTeamMembershipsChanged,
+  onWorkspaceDeleted,
 }) {
   const [activeTab, setActiveTab]     = useState('members');
   const [newTeam, setNewTeam]         = useState('');
   const [adding, setAdding]           = useState(false);
-  const [copied, setCopied]           = useState(null); // which thing was copied
+  const [copied, setCopied]           = useState(null);
   const [inviteLinks, setInviteLinks] = useState([]);
   const [generatingLink, setGeneratingLink] = useState(false);
+  const [maxUses, setMaxUses]               = useState('');   // '' = unlimited
   const [expandedMember, setExpandedMember] = useState(null);
   const [savingAssign, setSavingAssign]     = useState(null);
   const [assignToast, setAssignToast]       = useState(null);
+  const [deletingWs, setDeletingWs]         = useState(false);
 
   // Local optimistic copy — updates instantly so checkboxes are always correct
   const [localTmLinks, setLocalTmLinks] = useState(teamMemberLinks);
@@ -67,9 +70,14 @@ export default function ManageModal({
 
   const generateInviteLink = async () => {
     setGeneratingLink(true);
+    const parsed = parseInt(maxUses, 10);
     const { data, error } = await supabase
       .from('invite_links')
-      .insert({ workspace_id: workspace.id, created_by: user.id })
+      .insert({
+        workspace_id: workspace.id,
+        created_by:   user.id,
+        max_uses:     parsed > 0 ? parsed : null,
+      })
       .select()
       .single();
     if (!error && data) {
@@ -136,6 +144,15 @@ export default function ManageModal({
       onTeamMembershipsChanged();
     }
     setSavingAssign(null);
+  };
+
+  const deleteWorkspace = async () => {
+    if (!confirm(`Permanently delete "${workspace.name}"? This cannot be undone — all teams, tickets, tasks and journal entries will be lost.`)) return;
+    setDeletingWs(true);
+    await supabase.from('workspaces').delete().eq('id', workspace.id);
+    setDeletingWs(false);
+    onWorkspaceDeleted?.(workspace.id);
+    onClose();
   };
 
   const getMemberTeams = (mem) => {
@@ -283,9 +300,33 @@ export default function ManageModal({
                 <div style={{ flex: 1 }}>
                   <div className="invite-option-title">Invite Link</div>
                   <div className="invite-option-desc">Generate a one-click link. Recipients land on a join page — no code needed.</div>
+
+                  {/* Max uses row */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+                    <span style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>Max uses</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {['1', '5', '10', '25', '∞'].map((v) => {
+                        const val = v === '∞' ? '' : v;
+                        return (
+                          <button
+                            key={v}
+                            onClick={() => setMaxUses(val)}
+                            style={{
+                              padding: '2px 8px', fontSize: 11, fontFamily: 'var(--mono)', fontWeight: 600,
+                              border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer',
+                              background: maxUses === val ? 'var(--text)' : 'var(--surface2)',
+                              color: maxUses === val ? 'var(--bg)' : 'var(--text2)',
+                              transition: 'all .12s',
+                            }}
+                          >{v}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <button
-                    className="btn btn-primary"
-                    style={{ marginTop: 10, width: '100%', justifyContent: 'center' }}
+                    className="btn btn-ghost"
+                    style={{ marginTop: 10, width: '100%', justifyContent: 'center', borderColor: 'var(--border2)' }}
                     onClick={generateInviteLink}
                     disabled={generatingLink}
                   >
@@ -363,6 +404,27 @@ export default function ManageModal({
                     </div>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {/* ── Danger Zone (founders only) ── */}
+          {currentMember?.is_founder && (
+            <div style={{ marginTop: 24, padding: '16px', background: 'rgba(192,57,43,.05)', border: '1px solid rgba(192,57,43,.2)', borderRadius: 10 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#c0392b', marginBottom: 8 }}>Danger Zone</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>Delete this workspace</div>
+                  <div style={{ fontSize: 12, color: 'var(--text3)' }}>Permanently removes all teams, tickets, tasks and journal entries.</div>
+                </div>
+                <button
+                  className="btn"
+                  style={{ flexShrink: 0, background: '#c0392b', color: '#fff', border: 'none', padding: '6px 14px', fontSize: 12, fontWeight: 600 }}
+                  onClick={deleteWorkspace}
+                  disabled={deletingWs}
+                >
+                  {deletingWs ? 'Deleting…' : 'Delete Workspace'}
+                </button>
               </div>
             </div>
           )}

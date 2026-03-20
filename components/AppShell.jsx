@@ -818,6 +818,16 @@ export default function AppShell() {
             if (activeTeam?.id === teamId) setActiveTeam(null);
           }}
           onTeamMembershipsChanged={onTeamMembershipsChanged}
+          onWorkspaceDeleted={(wsId) => {
+            setMemberships((prev) => prev.filter((ms) => ms.workspace?.id !== wsId));
+            const remaining = memberships.filter((ms) => ms.workspace?.id !== wsId);
+            if (remaining.length > 0) {
+              setActiveWsId(remaining[0].workspace.id);
+            } else {
+              setActiveWsId(null);
+            }
+            setShowManage(false);
+          }}
         />
       )}
 
