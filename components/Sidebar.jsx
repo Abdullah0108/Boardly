@@ -1,0 +1,139 @@
+'use client';
+
+import { supabase } from '@/lib/supabase';
+import { teamColor } from '@/lib/constants';
+import Avatar from '@/components/Avatar';
+import OrgSwitcher from '@/components/OrgSwitcher';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen } from '@/components/icons';
+
+export default function Sidebar({
+  memberships,
+  activeWsId,
+  switchWorkspace,
+  myTeams,
+  teamMemberLinks,
+  member,
+  user,
+  activeTeam,
+  setActiveTeam,
+  setShowManage,
+  setShowCustomize,
+  setShowAddWs,
+  isOpen,
+  onClose,
+  view,
+  setView,
+}) {
+  const isDark = member?.settings?.theme === 'dark';
+
+  const avatarColor = member?.settings?.avatarColor ?? '#3b82f6';
+
+  return (
+    <aside className={`sidebar${isOpen ? ' open' : ''}`}>
+      {/* Logo */}
+      <div className="sidebar-logo">
+        <div className="logo-mark">
+          <OrbitLogo size={14} />
+        </div>
+        <div>
+          <div className="logo-text">Orbit</div>
+          <div className="logo-sub">board</div>
+        </div>
+        <button className="ibtn sidebar-close" onClick={onClose} aria-label="Close menu">
+          <X />
+        </button>
+      </div>
+
+      {/* Org switcher — always visible, shows all orgs */}
+      <OrgSwitcher
+        memberships={memberships}
+        activeWsId={activeWsId}
+        onSwitch={switchWorkspace}
+        onAddWorkspace={() => setShowAddWs(true)}
+        onManage={() => setShowManage(true)}
+      />
+
+      {/* Teams nav */}
+      <nav className="sidebar-nav">
+        <div className="nav-sec">Teams</div>
+        {myTeams.length === 0 && (
+          <div style={{ fontSize: 11, color: 'var(--text3)', padding: '4px 10px 8px', lineHeight: 1.5 }}>
+            Not assigned to any team yet.
+          </div>
+        )}
+        {myTeams.map((t, i) => {
+          // Find the color index relative to ALL teams in workspace (for consistent color)
+          const wsTeams = memberships.find((ms) => ms.workspace?.id === activeWsId)?.teams ?? [];
+          const colorIdx = wsTeams.findIndex((wt) => wt.id === t.id);
+          const memberCount = teamMemberLinks.filter((tm) => tm.team_id === t.id).length;
+          return (
+            <button
+              key={t.id}
+              className={`team-nav-btn${activeTeam?.id === t.id ? ' active' : ''}`}
+              onClick={() => setActiveTeam(t)}
+            >
+              <div className="team-dot" style={{ background: teamColor(colorIdx >= 0 ? colorIdx : i) }} />
+              {t.name}
+              <span style={{ marginLeft: 'auto', fontSize: 10, fontFamily: 'var(--mono)', opacity: .6 }}>
+                {memberCount}
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Personal tools */}
+        <div className="nav-sec" style={{ marginTop: 10 }}>Personal</div>
+        <button
+          className={`nav-btn${view === 'todos' ? ' active' : ''}`}
+          onClick={() => { setView('todos'); onClose(); }}
+        >
+          <ListTodo /> My Tasks
+        </button>
+        <button
+          className={`nav-btn${view === 'journal' ? ' active' : ''}`}
+          onClick={() => { setView('journal'); onClose(); }}
+        >
+          <BookOpen /> Journal
+        </button>
+      </nav>
+
+      {/* Bottom: user info + actions */}
+      <div className="sidebar-bottom">
+        <div className="user-row">
+          <Avatar name={member?.full_name || user?.email} color={avatarColor} src={member?.settings?.avatar ?? null} size={30} />
+          <div className="user-info">
+            <div className="user-name">{member?.full_name || user?.email}</div>
+            <div className="user-role">{member?.role}</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
+          <button
+            className="ibtn"
+            title="Customize"
+            style={{ flex: 1, borderRadius: 7, background: 'var(--surface2)', border: '1px solid var(--border)' }}
+            onClick={() => setShowCustomize(true)}
+          >
+            <Palette />
+            <span style={{ fontSize: 11, marginLeft: 4, fontWeight: 500 }}>Customize</span>
+          </button>
+          <button
+            className="ibtn"
+            title={isDark ? 'Switch to Light' : 'Switch to Dark'}
+            style={{ padding: '5px 8px', borderRadius: 7, background: 'var(--surface2)', border: '1px solid var(--border)' }}
+            onClick={() => setShowCustomize(true)}
+          >
+            {isDark ? <Sun /> : <Moon />}
+          </button>
+          <button
+            className="ibtn"
+            title="Sign out"
+            style={{ padding: '5px 8px', borderRadius: 7 }}
+            onClick={() => supabase.auth.signOut()}
+          >
+            <LogOut />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
