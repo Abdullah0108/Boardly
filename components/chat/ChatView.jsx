@@ -193,6 +193,7 @@ export default function ChatView({
         allMembers={allMembers}
         onNewChannel={() => setShowNewCh(true)}
         onNewDM={() => setShowNewDM(true)}
+        onNewDMWith={(target) => startDMWith(target)}
       />
 
       {/* Main chat column */}

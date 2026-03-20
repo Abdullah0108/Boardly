@@ -12,6 +12,7 @@ export default function ChannelList({
   allMembers,
   onNewChannel,
   onNewDM,
+  onNewDMWith,
 }) {
   const totalUnread = Object.values(unreadCounts).reduce((s, c) => s + c, 0);
 
@@ -113,7 +114,7 @@ export default function ChannelList({
         </div>
       )}
 
-      {/* DMs */}
+      {/* Direct Messages + Team Members */}
       <div className="chat-section">
         <div className="chat-section-label">
           Direct Messages
@@ -121,12 +122,38 @@ export default function ChannelList({
             <Plus />
           </button>
         </div>
+
+        {/* Active DM channels (with unread counts) */}
         {dmChannels.map(renderChannel)}
-        {dmChannels.length === 0 && (
-          <div style={{ padding: '4px 14px 8px', fontSize: 11, color: 'var(--text3)' }}>
-            No DMs yet
-          </div>
-        )}
+
+        {/* All workspace members — click to open/create DM */}
+        {allMembers
+          .filter(m => m.user_id !== user?.id)
+          .map(m => {
+            // Check if a DM already exists with this person
+            const existingDM = dmChannels.find(ch =>
+              (ch.chat_channel_members || []).some(cm => cm.user_id === m.user_id)
+            );
+            // Skip if already shown above as an active DM channel
+            if (existingDM) return null;
+
+            return (
+              <button
+                key={m.user_id}
+                className="ch-item"
+                onClick={() => onNewDMWith?.(m)}
+                title={`Message ${m.full_name}`}
+              >
+                <div
+                  className="ch-dm-av"
+                  style={{ background: m.settings?.avatarColor || '#3b82f6' }}
+                >
+                  {(m.full_name || '?').slice(0, 1).toUpperCase()}
+                </div>
+                <span className="ch-item-name">{m.full_name}</span>
+              </button>
+            );
+          })}
       </div>
     </div>
   );

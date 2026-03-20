@@ -439,8 +439,16 @@ export default function AppShell() {
       .channel(`chat_channels:ws:${activeWsId}`)
       .on('postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'chat_channels', filter: `workspace_id=eq.${activeWsId}` },
-        (payload) => {
-          setChatChannels(prev => prev.some(c => c.id === payload.new.id) ? prev : [...prev, { ...payload.new, chat_channel_members: [] }]);
+        async (payload) => {
+          // Fetch members so DM partner names resolve correctly
+          const { data: members } = await supabase
+            .from('chat_channel_members')
+            .select('user_id')
+            .eq('channel_id', payload.new.id);
+          setChatChannels(prev => prev.some(c => c.id === payload.new.id)
+            ? prev
+            : [...prev, { ...payload.new, chat_channel_members: members ?? [] }]
+          );
         }
       ).subscribe();
 
