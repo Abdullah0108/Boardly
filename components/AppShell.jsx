@@ -14,6 +14,7 @@ import CustomizeModal     from '@/components/CustomizeModal';
 import NotificationPanel from '@/components/NotificationPanel';
 import TodoView          from '@/components/TodoView';
 import JournalView       from '@/components/JournalView';
+import ChatView          from '@/components/chat/ChatView';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
 
@@ -103,7 +104,16 @@ export default function AppShell() {
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs]   = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal'
+  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat'
+
+  // ── Chat state
+  const [chatChannels,      setChatChannels]      = useState([]);
+  const [activeChannelId,   setActiveChannelId]   = useState(null);
+  const [chatMessages,      setChatMessages]      = useState([]);
+  const [chatLoading,       setChatLoading]       = useState(false);
+  const [typingUsers,       setTypingUsers]       = useState([]);
+  const [chatUnread,        setChatUnread]        = useState({});  // { [channelId]: count }
+  const [todos,             setTodos]             = useState([]);  // shared ref for task conversion
 
   /* ── Derived from memberships + activeWsId ── */
   const activeMembership = memberships.find((m) => m.workspace?.id === activeWsId);
@@ -402,6 +412,143 @@ export default function AppShell() {
     await supabase.from('notifications').insert(rows);
   }, [allMembers, user, activeWsId, member]);
 
+  /* ── Load chat channels when workspace changes ── */
+  useEffect(() => {
+    if (!activeWsId || !user) return;
+    setChatChannels([]);
+    setActiveChannelId(null);
+    setChatMessages([]);
+    setChatUnread({});
+
+    supabase
+      .from('chat_channels')
+      .select('*, chat_channel_members(user_id)')
+      .eq('workspace_id', activeWsId)
+      .eq('is_archived', false)
+      .order('created_at', { ascending: true })
+      .then(({ data }) => {
+        if (!data) return;
+        setChatChannels(data);
+        // Pick first public channel by default when switching to chat view
+        const firstPublic = data.find(c => c.type === 'public');
+        if (firstPublic) setActiveChannelId(firstPublic.id);
+      });
+
+    // Realtime: new channels created by anyone in workspace
+    const chCh = supabase
+      .channel(`chat_channels:ws:${activeWsId}`)
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'chat_channels', filter: `workspace_id=eq.${activeWsId}` },
+        (payload) => {
+          setChatChannels(prev => prev.some(c => c.id === payload.new.id) ? prev : [...prev, { ...payload.new, chat_channel_members: [] }]);
+        }
+      ).subscribe();
+
+    return () => supabase.removeChannel(chCh);
+  }, [activeWsId, user?.id]);
+
+  /* ── Load messages when activeChannelId changes ── */
+  useEffect(() => {
+    if (!activeChannelId || !user) return;
+    setChatLoading(true);
+    setChatMessages([]);
+
+    supabase
+      .from('chat_messages')
+      .select('*, chat_reactions(*)')
+      .eq('channel_id', activeChannelId)
+      .eq('is_deleted', false)
+      .is('thread_id', null)
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => {
+        setChatMessages((data ?? []).reverse());
+        setChatLoading(false);
+      });
+
+    // Mark as read
+    supabase.from('chat_read_receipts').upsert({
+      channel_id:   activeChannelId,
+      user_id:      user.id,
+      workspace_id: activeWsId,
+      last_read_at: new Date().toISOString(),
+    }).then(() => {
+      setChatUnread(prev => ({ ...prev, [activeChannelId]: 0 }));
+    });
+
+    // Realtime: new messages in this channel
+    const msgCh = supabase
+      .channel(`chat_msg:${activeChannelId}`)
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `channel_id=eq.${activeChannelId}` },
+        (payload) => {
+          if (payload.new.thread_id) return; // replies handled in ThreadPanel
+          setChatMessages(prev => prev.some(m => m.id === payload.new.id) ? prev : [...prev, payload.new]);
+          // Auto-mark read since user is in channel
+          supabase.from('chat_read_receipts').upsert({
+            channel_id: activeChannelId, user_id: user.id,
+            workspace_id: activeWsId, last_read_at: new Date().toISOString(),
+          }).then(() => {});
+        }
+      )
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `channel_id=eq.${activeChannelId}` },
+        (payload) => {
+          setChatMessages(prev => prev.map(m => m.id === payload.new.id ? { ...m, ...payload.new } : m));
+        }
+      )
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'chat_reactions', filter: `workspace_id=eq.${activeWsId}` },
+        (payload) => {
+          setChatMessages(prev => prev.map(m =>
+            m.id === payload.new.message_id
+              ? { ...m, chat_reactions: [...(m.chat_reactions || []), payload.new] }
+              : m
+          ));
+        }
+      )
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'chat_reactions', filter: `workspace_id=eq.${activeWsId}` },
+        (payload) => {
+          setChatMessages(prev => prev.map(m =>
+            m.id === payload.old.message_id
+              ? { ...m, chat_reactions: (m.chat_reactions || []).filter(r => r.id !== payload.old.id) }
+              : m
+          ));
+        }
+      )
+      .subscribe();
+
+    return () => supabase.removeChannel(msgCh);
+  }, [activeChannelId, user?.id, activeWsId]);
+
+  /* ── Track unread counts for non-active channels ── */
+  useEffect(() => {
+    if (!chatChannels.length || !user || !activeWsId) return;
+    const computeUnread = async () => {
+      const { data: receipts } = await supabase
+        .from('chat_read_receipts')
+        .select('channel_id, last_read_at')
+        .eq('user_id', user.id)
+        .eq('workspace_id', activeWsId);
+      const receiptMap = Object.fromEntries((receipts ?? []).map(r => [r.channel_id, r.last_read_at]));
+      const counts = {};
+      for (const ch of chatChannels) {
+        if (ch.id === activeChannelId) { counts[ch.id] = 0; continue; }
+        const { count } = await supabase
+          .from('chat_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('channel_id', ch.id)
+          .eq('is_deleted', false)
+          .is('thread_id', null)
+          .gt('created_at', receiptMap[ch.id] ?? '1970-01-01');
+        counts[ch.id] = count ?? 0;
+      }
+      setChatUnread(counts);
+    };
+    computeUnread();
+  }, [chatChannels.length, user?.id, activeWsId]);
+
   /* ── Load tickets when activeTeam changes ── */
   useEffect(() => {
     if (!activeTeam) { setTickets([]); return; }
@@ -664,6 +811,7 @@ export default function AppShell() {
         onClose={() => setSidebarOpen(false)}
         view={view}
         setView={setView}
+        chatUnread={chatUnread}
       />
 
       <div className="main">
@@ -746,6 +894,28 @@ export default function AppShell() {
           <TodoView user={user} workspaceId={activeWsId} />
         ) : view === 'journal' ? (
           <JournalView user={user} workspaceId={activeWsId} />
+        ) : view === 'chat' ? (
+          <ChatView
+            workspace={workspace}
+            member={member}
+            user={user}
+            allMembers={allMembers}
+            channels={chatChannels}
+            setChannels={setChatChannels}
+            activeChannelId={activeChannelId}
+            setActiveChannelId={setActiveChannelId}
+            messages={chatMessages}
+            setMessages={setChatMessages}
+            chatLoading={chatLoading}
+            unreadCounts={chatUnread}
+            setUnreadCounts={setChatUnread}
+            typingUsers={typingUsers}
+            setTypingUsers={setTypingUsers}
+            onNotify={notifyMentions}
+            tickets={tickets}
+            todos={todos}
+            setTodos={setTodos}
+          />
         ) : boardLoading ? (
           <div className="loading"><div className="spinner" />Loading tickets…</div>
         ) : !activeTeam ? (

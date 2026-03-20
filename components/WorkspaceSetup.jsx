@@ -44,6 +44,16 @@ export default function WorkspaceSetup({ user, onDone, onCancel, isModal = false
       is_founder:   true,
       full_name:    user.user_metadata?.full_name || user.email,
     });
+
+    // Auto-create #general channel for the new workspace
+    await supabase.from('chat_channels').insert({
+      workspace_id: ws.id,
+      name:         'general',
+      type:         'public',
+      description:  'General workspace discussion',
+      created_by:   user.id,
+    });
+
     setCreated({ workspace: ws, join_code: code });
     setLoading(false);
   };

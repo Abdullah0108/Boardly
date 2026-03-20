@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -23,8 +23,10 @@ export default function Sidebar({
   onClose,
   view,
   setView,
+  chatUnread,
 }) {
   const isDark = member?.settings?.theme === 'dark';
+  const totalUnread = Object.values(chatUnread || {}).reduce((s, n) => s + n, 0);
 
   const avatarColor = member?.settings?.avatarColor ?? '#3b82f6';
 
@@ -91,6 +93,19 @@ export default function Sidebar({
           onClick={() => { setView('journal'); onClose(); }}
         >
           <BookOpen /> Journal
+        </button>
+
+        {/* Workspace tools */}
+        <div className="nav-sec" style={{ marginTop: 10 }}>Workspace</div>
+        <button
+          className={`nav-btn${view === 'chat' ? ' active' : ''}`}
+          onClick={() => { setView('chat'); onClose(); }}
+          style={{ position: 'relative' }}
+        >
+          <IconHash size={14} /> Chat
+          {totalUnread > 0 && (
+            <span className="sidebar-badge">{totalUnread > 99 ? '99+' : totalUnread}</span>
+          )}
         </button>
       </nav>
 
