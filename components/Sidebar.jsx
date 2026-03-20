@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -106,6 +106,12 @@ export default function Sidebar({
           {totalUnread > 0 && (
             <span className="sidebar-badge">{totalUnread > 99 ? '99+' : totalUnread}</span>
           )}
+        </button>
+        <button
+          className={`nav-btn${view === 'files' ? ' active' : ''}`}
+          onClick={() => { setView('files'); onClose(); }}
+        >
+          <IconFiles size={14} /> Files
         </button>
       </nav>
 

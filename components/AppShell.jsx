@@ -15,6 +15,7 @@ import NotificationPanel from '@/components/NotificationPanel';
 import TodoView          from '@/components/TodoView';
 import JournalView       from '@/components/JournalView';
 import ChatView          from '@/components/chat/ChatView';
+import FilesView         from '@/components/files/FilesView';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
 
@@ -104,7 +105,7 @@ export default function AppShell() {
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs]   = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat'
+  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files'
 
   // ── Chat state
   const [chatChannels,      setChatChannels]      = useState([]);
@@ -838,7 +839,7 @@ export default function AppShell() {
             <Menu />
           </button>
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -911,6 +912,13 @@ export default function AppShell() {
           <TodoView user={user} workspaceId={activeWsId} />
         ) : view === 'journal' ? (
           <JournalView user={user} workspaceId={activeWsId} />
+        ) : view === 'files' ? (
+          <FilesView
+            workspace={workspace}
+            user={user}
+            member={member}
+            allMembers={allMembers}
+          />
         ) : view === 'chat' ? (
           <ChatView
             workspace={workspace}
