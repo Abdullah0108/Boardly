@@ -28,9 +28,17 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
   const [saving, setSaving]   = useState(false);
   const [saved,  setSaved]    = useState(false);
 
+  const validateImageFile = (file) => {
+    if (!file.type.startsWith('image/')) return 'Only image files are allowed.';
+    if (file.size > 5_000_000) return 'Image must be under 5 MB.';
+    return null;
+  };
+
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const err = validateImageFile(file);
+    if (err) { alert(err); return; }
     setLogoPreview(URL.createObjectURL(file));
     setLogo(file);
   };
@@ -38,6 +46,8 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
   const handleProfileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const err = validateImageFile(file);
+    if (err) { alert(err); return; }
     setProfilePreview(URL.createObjectURL(file));
     setProfilePic(file);
   };

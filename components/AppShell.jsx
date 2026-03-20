@@ -537,7 +537,7 @@ export default function AppShell() {
     }
 
     if (error) {
-      console.error('[saveTicket]', error);
+      if (process.env.NODE_ENV === 'development') console.error('[saveTicket]', error);
       setToast({ msg: `Error: ${error.message}`, err: true });
       setSaveState('error');
     } else {

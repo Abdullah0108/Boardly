@@ -24,6 +24,20 @@ const nextConfig = {
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           // XSS protection (legacy browsers)
           { key: 'X-XSS-Protection', value: '1; mode=block' },
+          // Content Security Policy
+          // unsafe-inline + unsafe-eval required for Next.js 15 runtime; still far better than no CSP
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "font-src 'self' https://fonts.gstatic.com",
+              "img-src 'self' data: blob: https://*.supabase.co",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+              "frame-ancestors 'self'",
+            ].join('; '),
+          },
         ],
       },
       // Cache static assets aggressively

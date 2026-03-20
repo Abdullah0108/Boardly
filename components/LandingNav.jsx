@@ -15,6 +15,13 @@ export default function LandingNav() {
     return () => window.removeEventListener('scroll', fn);
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const fn = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', fn);
+    return () => document.removeEventListener('keydown', fn);
+  }, [menuOpen]);
+
   const links = [
     { label: 'Extension', href: '/extension'  },
     { label: 'Pricing',   href: '/pricing'    },
@@ -41,6 +48,7 @@ export default function LandingNav() {
               key={label}
               href={href}
               className={`ln-nav-link${pathname === href ? ' ln-nav-link--active' : ''}`}
+              aria-current={pathname === href ? 'page' : undefined}
             >
               {label}
             </Link>
@@ -59,17 +67,25 @@ export default function LandingNav() {
           className="ln-hamburger"
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label="Toggle menu"
+          aria-expanded={menuOpen}
+          aria-controls="ln-mobile-menu"
         >
-          <span className={menuOpen ? 'open' : ''} />
-          <span className={menuOpen ? 'open' : ''} />
-          <span className={menuOpen ? 'open' : ''} />
+          <span aria-hidden="true" className={menuOpen ? 'open' : ''} />
+          <span aria-hidden="true" className={menuOpen ? 'open' : ''} />
+          <span aria-hidden="true" className={menuOpen ? 'open' : ''} />
         </button>
       </div>
 
       {menuOpen && (
-        <div className="ln-mobile-menu">
+        <div id="ln-mobile-menu" className="ln-mobile-menu">
           {links.map(({ label, href }) => (
-            <Link key={label} href={href} className="ln-mobile-link" onClick={() => setMenuOpen(false)}>
+            <Link
+              key={label}
+              href={href}
+              className="ln-mobile-link"
+              aria-current={pathname === href ? 'page' : undefined}
+              onClick={() => setMenuOpen(false)}
+            >
               {label}
             </Link>
           ))}

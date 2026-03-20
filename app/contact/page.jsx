@@ -103,53 +103,69 @@ export default function ContactPage() {
 
                 <div className="ln-form-row">
                   <div className={`ln-form-field${errors.name ? ' err' : ''}`}>
-                    <label className="ln-form-label">Your name</label>
+                    <label htmlFor="contact-name" className="ln-form-label">Your name</label>
                     <input
+                      id="contact-name"
                       className="ln-form-input"
                       placeholder="Alex Johnson"
                       value={form.name}
                       onChange={(e) => set('name', e.target.value)}
+                      aria-required="true"
+                      aria-describedby={errors.name ? 'contact-name-err' : undefined}
+                      aria-invalid={!!errors.name}
                     />
-                    {errors.name && <span className="ln-form-err">{errors.name}</span>}
+                    {errors.name && <span id="contact-name-err" className="ln-form-err" role="alert">{errors.name}</span>}
                   </div>
                   <div className={`ln-form-field${errors.email ? ' err' : ''}`}>
-                    <label className="ln-form-label">Work email</label>
+                    <label htmlFor="contact-email" className="ln-form-label">Work email</label>
                     <input
+                      id="contact-email"
                       className="ln-form-input"
                       type="email"
                       placeholder="alex@company.com"
                       value={form.email}
                       onChange={(e) => set('email', e.target.value)}
+                      aria-required="true"
+                      aria-describedby={errors.email ? 'contact-email-err' : undefined}
+                      aria-invalid={!!errors.email}
                     />
-                    {errors.email && <span className="ln-form-err">{errors.email}</span>}
+                    {errors.email && <span id="contact-email-err" className="ln-form-err" role="alert">{errors.email}</span>}
                   </div>
                 </div>
 
                 <div className={`ln-form-field${errors.reason ? ' err' : ''}`}>
-                  <label className="ln-form-label">What's this about?</label>
+                  <label htmlFor="contact-reason" className="ln-form-label">What's this about?</label>
                   <select
+                    id="contact-reason"
                     className="ln-form-select"
                     value={form.reason}
                     onChange={(e) => set('reason', e.target.value)}
+                    aria-required="true"
+                    aria-describedby={errors.reason ? 'contact-reason-err' : undefined}
+                    aria-invalid={!!errors.reason}
                   >
                     <option value="">Pick one…</option>
                     {REASONS.map(({ value, label }) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
                   </select>
-                  {errors.reason && <span className="ln-form-err">{errors.reason}</span>}
+                  {errors.reason && <span id="contact-reason-err" className="ln-form-err" role="alert">{errors.reason}</span>}
                 </div>
 
                 <div className={`ln-form-field${errors.message ? ' err' : ''}`}>
-                  <label className="ln-form-label">Your message</label>
+                  <label htmlFor="contact-message" className="ln-form-label">Your message</label>
                   <textarea
+                    id="contact-message"
                     className="ln-form-textarea"
                     placeholder="Give us as much context as you like. The more we know, the more useful our reply will be."
                     value={form.message}
                     onChange={(e) => set('message', e.target.value)}
                     rows={5}
+                    aria-required="true"
+                    aria-describedby={errors.message ? 'contact-message-err' : undefined}
+                    aria-invalid={!!errors.message}
                   />
-                  {errors.message && <span className="ln-form-err">{errors.message}</span>}
+                  {errors.message && <span id="contact-message-err" className="ln-form-err" role="alert">{errors.message}</span>}
                 </div>
 
                 <button type="submit" className="ln-form-submit">

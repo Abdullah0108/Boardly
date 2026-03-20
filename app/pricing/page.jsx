@@ -192,11 +192,16 @@ export default function PricingPage() {
           <div className="ln-faq-cols">
             {FAQS.map(({ q, a }, i) => (
               <div key={q} className={`ln-faq-item${openFaq === i ? ' open' : ''}`}>
-                <button className="ln-faq-q" onClick={() => setOpenFaq(openFaq === i ? null : i)}>
+                <button
+                  className="ln-faq-q"
+                  onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                  aria-expanded={openFaq === i}
+                  aria-controls={`faq-answer-${i}`}
+                >
                   <span>{q}</span>
-                  <span className="ln-faq-icon">{openFaq === i ? '−' : '+'}</span>
+                  <span className="ln-faq-icon" aria-hidden="true">{openFaq === i ? '−' : '+'}</span>
                 </button>
-                {openFaq === i && <div className="ln-faq-a">{a}</div>}
+                {openFaq === i && <div id={`faq-answer-${i}`} className="ln-faq-a">{a}</div>}
               </div>
             ))}
           </div>

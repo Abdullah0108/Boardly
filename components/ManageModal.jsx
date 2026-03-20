@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
-import { X, Plus, Copy, Link, Trash, UserPlus, IconKey, IconLinkAlt } from '@/components/icons';
+import { X, Plus, Copy, Trash, UserPlus, IconKey, IconLinkAlt, Link } from '@/components/icons';
 
 export default function ManageModal({
   workspace,
@@ -23,7 +23,6 @@ export default function ManageModal({
   const [newTeam, setNewTeam]         = useState('');
   const [adding, setAdding]           = useState(false);
   const [copied, setCopied]           = useState(null);
-  const [inviteLinks, setInviteLinks] = useState([]);
   const [generatingLink, setGeneratingLink] = useState(false);
   const [maxUses, setMaxUses]               = useState('');   // '' = unlimited
   const [expandedMember, setExpandedMember] = useState(null);
@@ -34,16 +33,6 @@ export default function ManageModal({
   // Local optimistic copy — updates instantly so checkboxes are always correct
   const [localTmLinks, setLocalTmLinks] = useState(teamMemberLinks);
   useEffect(() => { setLocalTmLinks(teamMemberLinks); }, [teamMemberLinks]);
-
-  useEffect(() => {
-    supabase
-      .from('invite_links')
-      .select('*')
-      .eq('workspace_id', workspace.id)
-      .eq('is_revoked', false)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => setInviteLinks(data ?? []));
-  }, [workspace.id]);
 
   const showToast = (msg, err = false) => {
     setAssignToast({ msg, err });
@@ -83,16 +72,10 @@ export default function ManageModal({
     if (!error && data) {
       const url = `${window.location.origin}/invite/${data.token}`;
       navigator.clipboard.writeText(url);
-      setInviteLinks((prev) => [data, ...prev]);
       setCopied('newlink');
-      setTimeout(() => setCopied(null), 2000);
+      setTimeout(() => setCopied(null), 2500);
     }
     setGeneratingLink(false);
-  };
-
-  const revokeLink = async (id) => {
-    await supabase.from('invite_links').update({ is_revoked: true }).eq('id', id);
-    setInviteLinks((prev) => prev.filter((l) => l.id !== id));
   };
 
   const deleteTeam = async (teamId) => {
@@ -104,8 +87,6 @@ export default function ManageModal({
     onTeamMembershipsChanged();
     onTeamDeleted?.(teamId);
   };
-
-  const fmtDate = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
   /* ── Team assignment — uses localTmLinks for instant optimistic UI ── */
   const isInTeam = (userId, teamId) =>
@@ -301,67 +282,46 @@ export default function ManageModal({
                   <div className="invite-option-title">Invite Link</div>
                   <div className="invite-option-desc">Generate a one-click link. Recipients land on a join page — no code needed.</div>
 
-                  {/* Max uses row */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                    <span style={{ fontSize: 12, color: 'var(--text2)', whiteSpace: 'nowrap' }}>Max uses</span>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                  {/* Max uses */}
+                  <div className="max-uses-block">
+                    <div className="max-uses-header">
+                      <span className="max-uses-label">Link uses</span>
+                      <span className="max-uses-hint">
+                        {maxUses === '' ? 'Unlimited — anyone with this link can join' : `Up to ${maxUses} person${maxUses === '1' ? '' : 's'} can use this link`}
+                      </span>
+                    </div>
+                    <div className="max-uses-seg">
                       {['1', '5', '10', '25', '∞'].map((v) => {
                         const val = v === '∞' ? '' : v;
+                        const isActive = maxUses === val;
                         return (
-                          <button
-                            key={v}
-                            onClick={() => setMaxUses(val)}
-                            style={{
-                              padding: '2px 8px', fontSize: 11, fontFamily: 'var(--mono)', fontWeight: 600,
-                              border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer',
-                              background: maxUses === val ? 'var(--text)' : 'var(--surface2)',
-                              color: maxUses === val ? 'var(--bg)' : 'var(--text2)',
-                              transition: 'all .12s',
-                            }}
-                          >{v}</button>
+                          <button key={v} className={`max-uses-pill${isActive ? ' active' : ''}`} onClick={() => setMaxUses(val)}>
+                            {v}
+                          </button>
                         );
                       })}
                     </div>
                   </div>
 
                   <button
-                    className="btn btn-ghost"
-                    style={{ marginTop: 10, width: '100%', justifyContent: 'center', borderColor: 'var(--border2)' }}
                     onClick={generateInviteLink}
                     disabled={generatingLink}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                      width: '100%', marginTop: 10, padding: '9px 16px',
+                      fontSize: 13, fontWeight: 600, fontFamily: 'var(--sans)',
+                      border: `1.5px solid ${copied === 'newlink' ? '#1a7a42' : 'var(--border2)'}`,
+                      borderRadius: 9, cursor: generatingLink ? 'not-allowed' : 'pointer',
+                      background: copied === 'newlink' ? 'rgba(26,122,66,.07)' : 'var(--surface)',
+                      color: copied === 'newlink' ? '#1a7a42' : 'var(--text2)',
+                      opacity: generatingLink ? .55 : 1,
+                      transition: 'all .13s',
+                    }}
                   >
                     <Link />
                     {generatingLink ? 'Generating…' : copied === 'newlink' ? 'Copied to clipboard!' : 'Generate & Copy Link'}
                   </button>
 
-                  {/* Active links list */}
-                  {inviteLinks.length > 0 && (
-                    <div style={{ marginTop: 12 }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 6 }}>
-                        Active Links
-                      </div>
-                      {inviteLinks.map((lnk) => (
-                        <div key={lnk.id} className="invite-link-row" style={{ marginBottom: 6 }}>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div className="invite-link-url">
-                              {window.location.origin}/invite/{lnk.token}
-                            </div>
-                            <div className="invite-link-meta">
-                              Created {fmtDate(lnk.created_at)} · {lnk.use_count} use{lnk.use_count !== 1 ? 's' : ''}
-                              {lnk.max_uses ? ` / ${lnk.max_uses}` : ' (unlimited)'}
-                            </div>
-                          </div>
-                          <button className="ibtn" title="Copy link"
-                            onClick={() => copyText(`${window.location.origin}/invite/${lnk.token}`, lnk.id)}>
-                            <Copy />
-                          </button>
-                          <button className="ibtn" title="Revoke" style={{ color: 'var(--red)' }} onClick={() => revokeLink(lnk.id)}>
-                            <Trash />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
 
