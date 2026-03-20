@@ -112,7 +112,7 @@ export default function FilesView({ workspace, user, member, allMembers }) {
 
   /* ── Delete file ── */
   const onDelete = async (file) => {
-    await supabase.storage.from('workspace-files').remove([file.storage_path]);
+    await supabase.storage.from('attachments').remove([file.storage_path]);
     await supabase.from('workspace_files').delete().eq('id', file.id);
     setFiles(prev => prev.filter(f => f.id !== file.id));
     if (selectedFile?.id === file.id) setSelectedFile(null);

@@ -119,12 +119,12 @@ function ReplaceFile({ file, userId, onVersionAdded }) {
     const path = `${file.workspace_id}/${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
     const { error } = await supabase.storage
-      .from('workspace-files')
+      .from('attachments')
       .upload(path, newFile, { contentType: newFile.type });
 
     if (error) { setUploading(false); return; }
 
-    const { data: { publicUrl } } = supabase.storage.from('workspace-files').getPublicUrl(path);
+    const { data: { publicUrl } } = supabase.storage.from('attachments').getPublicUrl(path);
 
     // Get current max version
     const { data: vRows } = await supabase

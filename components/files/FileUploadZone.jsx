@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { IconUploadCloud, X } from '@/components/icons';
 
 const MAX_MB   = 50;
-const BUCKET   = 'workspace-files';
+const BUCKET   = 'attachments'; // reuse existing bucket — no new bucket needed
 
 /* ── helpers ── */
 function progressColor(pct) {
