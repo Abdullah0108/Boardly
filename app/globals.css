@@ -2513,3 +2513,6 @@ html, body { height: 100%; }
 .folder-vis-btn:first-child { border-right: 1px solid var(--border); }
 .folder-vis-btn:hover { background: var(--surface3); color: var(--text2); }
 .folder-vis-btn.active { background: var(--accent); color: #fff; }
+
+/* Wiki styles imported separately for organization */
+@import './wiki.css';

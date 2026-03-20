@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -112,6 +112,12 @@ export default function Sidebar({
           onClick={() => { setView('files'); onClose(); }}
         >
           <IconFiles size={14} /> Files
+        </button>
+        <button
+          className={`nav-btn${view === 'wiki' ? ' active' : ''}`}
+          onClick={() => { setView('wiki'); onClose(); }}
+        >
+          <IconBook size={14} /> Wiki
         </button>
       </nav>
 
