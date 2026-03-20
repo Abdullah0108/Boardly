@@ -21,10 +21,7 @@ export default function OrgSwitcher({ memberships, activeWsId, onSwitch, onAddWo
   return (
     <div className="org-switcher" ref={ref}>
       <button className="org-switcher-btn" onClick={() => setOpen((o) => !o)}>
-        {active?.workspace?.settings?.logo
-          ? <img src={active.workspace.settings.logo} alt="" className="org-logo-img" />
-          : <span className="org-icon"><IconWorkspace size={14} /></span>
-        }
+        <span className="org-icon"><IconWorkspace size={14} /></span>
         <span className="org-name">{active?.workspace?.name ?? 'Select workspace'}</span>
         <ChevronDown />
       </button>
@@ -37,10 +34,7 @@ export default function OrgSwitcher({ memberships, activeWsId, onSwitch, onAddWo
               className={`org-item${ms.workspace.id === activeWsId ? ' active' : ''}`}
               onClick={() => { onSwitch(ms.workspace.id); setOpen(false); }}
             >
-              {ms.workspace?.settings?.logo
-                ? <img src={ms.workspace.settings.logo} alt="" className="org-logo-img" />
-                : <span className="org-icon">{ms.workspace?.settings?.icon || '🏢'}</span>
-              }
+              <span className="org-icon"><IconWorkspace size={14} /></span>
               <span className="org-label">{ms.workspace.name}</span>
               <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4 }}>
                 {ms.member.is_founder && (
