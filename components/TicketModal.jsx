@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { COLS, uid, parseMentions } from '@/lib/constants';
+import { supabase } from '@/lib/supabase';
+import { COLS, uid, parseMentions, fmtD } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import CustomSelect from '@/components/CustomSelect';
 import AttachmentUpload, { extractImagesFromText, stripImageMarkdown } from '@/components/AttachmentUpload';
 import Lightbox from '@/components/Lightbox';
-import { X, Plus, Check, Send, Trash } from '@/components/icons';
+import TimerButton, { fmtMinutes } from '@/components/TimeTracker/TimerButton';
+import TimeEntryForm from '@/components/TimeTracker/TimeEntryForm';
+import { X, Plus, Check, Send, Trash, IconEdit2 } from '@/components/icons';
 
 const PRIORITY_OPTS = [
   { value: 'low',    label: 'Low',    color: '#16a34a' },
@@ -16,7 +19,7 @@ const PRIORITY_OPTS = [
 
 const STATUS_OPTS = COLS.map((c) => ({ value: c.id, label: c.label, color: c.color }));
 
-export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, teamMembers, currentUser, currentMember, onNotify }) {
+export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, teamMembers, currentUser, currentMember, onNotify, activeTimer, onTimerStart, onTimerStop, workspaceId }) {
   // Strip any embedded ![screenshot](url) markdown from the description and move
   // those images into attachments so the textarea never shows raw markdown links.
   const initDescription = ticket ? stripImageMarkdown(ticket.description || '') : '';
@@ -40,8 +43,24 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
   const [errors, setErrors]       = useState({});
   const [attachments, setAttachments] = useState(initAttachments);
   const [lightbox, setLightbox]       = useState(null);
+  const [timeLog,   setTimeLog]       = useState([]);
+  const [editTE,    setEditTE]        = useState(null);   // null | 'new' | entry object
   const cRef     = useRef(null);
   const titleRef = useRef(null);
+
+  // Load time entries for this ticket (only for existing tickets)
+  useEffect(() => {
+    if (isNew || !ticket?.id || !workspaceId) return;
+    supabase
+      .from('time_entries')
+      .select('*')
+      .eq('ticket_id', ticket.id)
+      .eq('is_running', false)
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => setTimeLog(data ?? []));
+  }, [ticket?.id, isNew, workspaceId]);
 
   useEffect(() => { if (isNew) setTimeout(() => titleRef.current?.focus(), 100); }, [isNew]);
 
@@ -112,7 +131,23 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
       <div className="modal">
         <div className="modal-hd">
           <div className="modal-hd-left">
-            <div className="ticket-id">{isNew ? 'NEW TICKET' : `#${String(form.id).slice(-6).toUpperCase()}`}</div>
+            <div className="ticket-id" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {isNew ? 'NEW TICKET' : `#${String(form.id).slice(-6).toUpperCase()}`}
+              {!isNew && workspaceId && currentUser && (
+                <TimerButton
+                  ticketId={form.id}
+                  workspaceId={workspaceId}
+                  userId={currentUser.id}
+                  activeTimer={activeTimer}
+                  onTimerStart={(e) => { onTimerStart?.(e); }}
+                  onTimerStop={(e) => {
+                    onTimerStop?.(e);
+                    if (e && !e.is_running) setTimeLog(prev => [e, ...prev.filter(t => t.id !== e.id)]);
+                  }}
+                  size="sm"
+                />
+              )}
+            </div>
             <input
               ref={titleRef}
               className={`modal-title${errors.title ? ' field-error-input' : ''}`}
@@ -179,6 +214,53 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
               userId={currentUser?.id}
             />
           </div>
+
+          {/* ── Time Log ── */}
+          {!isNew && workspaceId && (
+            <div className="tl-section">
+              <div className="tl-header">
+                <span className="tl-title">Time Logged</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {timeLog.length > 0 && (
+                    <span className="tl-summary">
+                      {fmtMinutes(timeLog.reduce((s, e) => s + (e.duration_minutes || 0), 0))} total
+                    </span>
+                  )}
+                  <button
+                    style={{ fontSize: 11, color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                    onClick={() => setEditTE('new')}
+                  >
+                    + Log
+                  </button>
+                </div>
+              </div>
+              {timeLog.length === 0 ? (
+                <div className="tl-empty">No time logged yet.</div>
+              ) : (
+                timeLog.slice(0, 5).map((e) => {
+                  const memberName = teamMembers.find(m => m.user_id === e.user_id)?.full_name || (e.user_id === currentUser?.id ? currentMember?.full_name : null) || 'Unknown';
+                  return (
+                    <div key={e.id} className="tl-entry">
+                      <span className="tl-entry-user">{memberName}</span>
+                      <span className="tl-entry-desc">{e.description || '—'}</span>
+                      <span className="tl-entry-date">{fmtD(e.date)}</span>
+                      <span className="tl-entry-dur">{fmtMinutes(e.duration_minutes)}</span>
+                      {e.user_id === currentUser?.id && (
+                        <button className="tt-entry-btn" style={{ opacity: 1, marginLeft: 2 }} onClick={() => setEditTE(e)}>
+                          <IconEdit2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+              {timeLog.length > 5 && (
+                <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
+                  +{timeLog.length - 5} more entries
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <div className="thread-hd">
@@ -267,6 +349,24 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
           index={lightbox.index}
           onClose={() => setLightbox(null)}
           onNavigate={(idx) => setLightbox((lb) => ({ ...lb, index: idx }))}
+        />
+      )}
+
+      {editTE && (
+        <TimeEntryForm
+          entry={editTE === 'new' ? { ticket_id: form.id } : editTE}
+          workspaceId={workspaceId}
+          userId={currentUser?.id}
+          tickets={[{ id: form.id, title: form.title }]}
+          onSave={(saved) => {
+            setTimeLog(prev => {
+              const idx = prev.findIndex(e => e.id === saved.id);
+              if (idx >= 0) return prev.map(e => e.id === saved.id ? saved : e);
+              return [saved, ...prev];
+            });
+          }}
+          onDelete={(id) => setTimeLog(prev => prev.filter(e => e.id !== id))}
+          onClose={() => setEditTE(null)}
         />
       )}
     </div>

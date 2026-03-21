@@ -17,8 +17,10 @@ import JournalView       from '@/components/JournalView';
 import ChatView          from '@/components/chat/ChatView';
 import FilesView         from '@/components/files/FilesView';
 import WikiView          from '@/components/wiki/WikiView';
+import TimeTrackerView  from '@/components/TimeTracker/TimeTrackerView';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
+import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
 
 /* ─────────────────────────────────────────────────────────────
    joinViaToken — called when user lands via an invite link
@@ -108,7 +110,13 @@ export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki'
+  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki' | 'time'
+
+  // ── Time tracking state
+  const [activeTimer,   setActiveTimer]   = useState(null);  // running time_entry or null
+  const [timeEntries,   setTimeEntries]   = useState([]);
+  const [timeLoading,   setTimeLoading]   = useState(false);
+  const [timerElapsed,  setTimerElapsed]  = useState(0);     // seconds, for global indicator
 
   // Auto-collapse main sidebar for views that have their own secondary sidebar
   const DUAL_SIDEBAR_VIEWS = ['chat', 'files', 'wiki'];
@@ -431,6 +439,107 @@ export default function AppShell() {
     }));
     await supabase.from('notifications').insert(rows);
   }, [allMembers, user, activeWsId, member]);
+
+  /* ── Time Tracking: load entries + active timer on workspace change ── */
+  useEffect(() => {
+    if (!activeWsId || !user) return;
+    setTimeLoading(true);
+    setActiveTimer(null);
+    setTimeEntries([]);
+
+    Promise.all([
+      // Recent completed entries (last 60 days)
+      supabase
+        .from('time_entries')
+        .select('*')
+        .eq('workspace_id', activeWsId)
+        .eq('user_id', user.id)
+        .eq('is_running', false)
+        .gte('date', new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString().slice(0, 10))
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(200),
+      // Check for a running timer
+      supabase
+        .from('time_entries')
+        .select('*')
+        .eq('workspace_id', activeWsId)
+        .eq('user_id', user.id)
+        .eq('is_running', true)
+        .maybeSingle(),
+    ]).then(([{ data: completed }, { data: running }]) => {
+      setTimeEntries(completed ?? []);
+      setActiveTimer(running ?? null);
+      setTimeLoading(false);
+    });
+
+    // Realtime: watch own time_entries
+    const timeCh = supabase
+      .channel(`time_entries:${user.id}:${activeWsId}`)
+      .on('postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'time_entries', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.new.workspace_id !== activeWsId) return;
+          if (payload.new.is_running) {
+            setActiveTimer(payload.new);
+          } else {
+            setTimeEntries(prev => [payload.new, ...prev.filter(e => e.id !== payload.new.id)]);
+          }
+        }
+      )
+      .on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'time_entries', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (payload.new.workspace_id !== activeWsId) return;
+          if (payload.new.is_running) {
+            setActiveTimer(payload.new);
+          } else {
+            // Timer stopped or entry edited
+            setActiveTimer(prev => prev?.id === payload.new.id ? null : prev);
+            setTimeEntries(prev => {
+              const exists = prev.some(e => e.id === payload.new.id);
+              if (exists) return prev.map(e => e.id === payload.new.id ? payload.new : e);
+              return [payload.new, ...prev];
+            });
+          }
+        }
+      )
+      .on('postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'time_entries', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          setActiveTimer(prev => prev?.id === payload.old.id ? null : prev);
+          setTimeEntries(prev => prev.filter(e => e.id !== payload.old.id));
+        }
+      )
+      .subscribe();
+
+    return () => supabase.removeChannel(timeCh);
+  }, [activeWsId, user]);
+
+  /* ── Timer elapsed counter (global, for topbar indicator) ── */
+  useEffect(() => {
+    if (!activeTimer?.is_running || !activeTimer?.started_at) { setTimerElapsed(0); return; }
+    const calc = () => setTimerElapsed(Math.floor((Date.now() - new Date(activeTimer.started_at).getTime()) / 1000));
+    calc();
+    const iv = setInterval(calc, 1000);
+    return () => clearInterval(iv);
+  }, [activeTimer]);
+
+  /* ── Timer callbacks (passed down to TimerButton + TimeTrackerView) ── */
+  const handleTimerStart = useCallback((entry) => {
+    setActiveTimer(entry);
+  }, []);
+
+  const handleTimerStop = useCallback((entry) => {
+    setActiveTimer(null);
+    if (entry && !entry.is_running) {
+      setTimeEntries(prev => {
+        const exists = prev.some(e => e.id === entry.id);
+        if (exists) return prev.map(e => e.id === entry.id ? entry : e);
+        return [entry, ...prev];
+      });
+    }
+  }, []);
 
   /* ── Load chat channels when workspace changes ── */
   useEffect(() => {
@@ -853,6 +962,7 @@ export default function AppShell() {
         view={view}
         setView={handleSetView}
         chatUnread={chatUnread}
+        activeTimer={activeTimer}
       />
 
       <div className="main">
@@ -872,7 +982,7 @@ export default function AppShell() {
             </button>
           )}
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -886,6 +996,17 @@ export default function AppShell() {
             <span className="topbar-label" style={{ fontSize: 10, color: 'var(--text3)', fontFamily: 'var(--mono)' }}>live</span>
           </div>
           <div className="spacer" />
+          {/* Active timer global indicator */}
+          {activeTimer?.is_running && (
+            <button
+              className="active-timer-pill"
+              onClick={() => handleSetView('time')}
+              title="Go to Time Tracker"
+            >
+              <span className="active-timer-pill-dot" />
+              <span>{fmtElapsed(timerElapsed)}</span>
+            </button>
+          )}
           {/* Bell */}
           <button
             className="ibtn notif-bell"
@@ -941,7 +1062,21 @@ export default function AppShell() {
         )}
 
         {/* ── Main content ── */}
-        {view === 'todos' ? (
+        {view === 'time' ? (
+          <TimeTrackerView
+            workspaceId={activeWsId}
+            userId={user?.id}
+            member={member}
+            allMembers={allMembers}
+            tickets={tickets}
+            activeTimer={activeTimer}
+            onTimerStart={handleTimerStart}
+            onTimerStop={handleTimerStop}
+            timeEntries={timeEntries}
+            setTimeEntries={setTimeEntries}
+            timeLoading={timeLoading}
+          />
+        ) : view === 'todos' ? (
           <TodoView user={user} workspaceId={activeWsId} />
         ) : view === 'journal' ? (
           <JournalView user={user} workspaceId={activeWsId} />
@@ -1022,6 +1157,10 @@ export default function AppShell() {
           currentUser={user}
           currentMember={member}
           onNotify={notifyMentions}
+          activeTimer={activeTimer}
+          onTimerStart={handleTimerStart}
+          onTimerStop={handleTimerStop}
+          workspaceId={activeWsId}
         />
       )}
 

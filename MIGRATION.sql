@@ -614,6 +614,58 @@ ALTER TABLE workspace_folders ADD COLUMN IF NOT EXISTS visibility text NOT NULL 
 NOTIFY pgrst, 'reload schema';
 
 -- ──────────────────────────────────────────────────────────────
+-- SECTION 22: TIME TRACKING
+-- Run in Supabase SQL Editor to enable Time Tracking feature
+-- ──────────────────────────────────────────────────────────────
+
+-- Add estimated_minutes to tickets for estimate vs actual comparison
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS estimated_minutes numeric(10,2);
+
+-- Time entries: core table for all tracked time
+CREATE TABLE IF NOT EXISTS time_entries (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id     uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id          uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  ticket_id        bigint REFERENCES tickets(id) ON DELETE SET NULL,
+  description      text NOT NULL DEFAULT '',
+  duration_minutes numeric(10,2) NOT NULL DEFAULT 0,
+  started_at       timestamptz,
+  ended_at         timestamptz,
+  is_running       boolean NOT NULL DEFAULT false,
+  is_billable      boolean NOT NULL DEFAULT false,
+  notes            text NOT NULL DEFAULT '',
+  date             date NOT NULL DEFAULT CURRENT_DATE,
+  created_at       timestamptz DEFAULT now(),
+  updated_at       timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_te_user      ON time_entries(user_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_te_workspace ON time_entries(workspace_id, date DESC);
+CREATE INDEX IF NOT EXISTS idx_te_ticket    ON time_entries(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_te_running   ON time_entries(user_id, is_running) WHERE is_running = true;
+
+ALTER TABLE time_entries ENABLE ROW LEVEL SECURITY;
+
+-- Users can fully manage their own entries
+CREATE POLICY "users_manage_own_time" ON time_entries
+  FOR ALL USING (user_id = auth.uid());
+
+-- All workspace members can read entries (for team reporting)
+CREATE POLICY "members_read_workspace_time" ON time_entries
+  FOR SELECT USING (is_workspace_member(workspace_id));
+
+-- Add to realtime publication
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'time_entries'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE time_entries;
+  END IF;
+END $$;
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication
