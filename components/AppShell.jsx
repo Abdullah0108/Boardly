@@ -642,15 +642,14 @@ export default function AppShell() {
         setChatLoading(false);
       });
 
-    // Mark as read
+    // Mark as read — zero out immediately so badge clears without waiting for DB round-trip
+    setChatUnread(prev => ({ ...prev, [activeChannelId]: 0 }));
     supabase.from('chat_read_receipts').upsert({
       channel_id:   activeChannelId,
       user_id:      user.id,
       workspace_id: activeWsId,
       last_read_at: new Date().toISOString(),
-    }).then(() => {
-      setChatUnread(prev => ({ ...prev, [activeChannelId]: 0 }));
-    });
+    }).then(() => {});
 
     // Realtime: new messages in this channel
     const msgCh = supabase
@@ -720,10 +719,18 @@ export default function AppShell() {
           .gt('created_at', receiptMap[ch.id] ?? '1970-01-01');
         counts[ch.id] = count ?? 0;
       }
-      setChatUnread(counts);
+      // Merge with existing state: don't overwrite channels already zeroed in this session
+      setChatUnread(prev => {
+        const next = { ...counts };
+        // Keep 0 for channels the user has already visited (avoid race with async query)
+        for (const id of Object.keys(prev)) {
+          if (prev[id] === 0) next[id] = 0;
+        }
+        return next;
+      });
     };
     computeUnread();
-  }, [chatChannels.length, user?.id, activeWsId]);
+  }, [chatChannels.length, user?.id, activeWsId, activeChannelId]);
 
   /* ── Load tickets when activeTeam changes ── */
   useEffect(() => {
