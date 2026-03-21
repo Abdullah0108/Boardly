@@ -640,16 +640,17 @@ export default function AppShell() {
       .then(({ data }) => {
         setChatMessages((data ?? []).reverse());
         setChatLoading(false);
+        // Save receipt AFTER loading messages so last_read_at is always >= latest message
+        supabase.from('chat_read_receipts').upsert({
+          channel_id:   activeChannelId,
+          user_id:      user.id,
+          workspace_id: activeWsId,
+          last_read_at: new Date().toISOString(),
+        }).then(() => {});
       });
 
-    // Mark as read — zero out immediately so badge clears without waiting for DB round-trip
+    // Zero out immediately so badge clears without waiting for DB round-trip
     setChatUnread(prev => ({ ...prev, [activeChannelId]: 0 }));
-    supabase.from('chat_read_receipts').upsert({
-      channel_id:   activeChannelId,
-      user_id:      user.id,
-      workspace_id: activeWsId,
-      last_read_at: new Date().toISOString(),
-    }).then(() => {});
 
     // Realtime: new messages in this channel
     const msgCh = supabase
@@ -716,6 +717,7 @@ export default function AppShell() {
           .eq('channel_id', ch.id)
           .eq('is_deleted', false)
           .is('thread_id', null)
+          .neq('user_id', user.id)  // own messages never count as unread
           .gt('created_at', receiptMap[ch.id] ?? '1970-01-01');
         counts[ch.id] = count ?? 0;
       }
