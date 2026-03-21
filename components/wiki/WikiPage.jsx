@@ -232,7 +232,10 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
     }).select().single();
 
     if (error) {
-      setLinkError(`Save failed: ${error.message}. Make sure you ran the SQL migration.`);
+      const isUuidErr = error.message?.includes('uuid');
+      setLinkError(isUuidErr
+        ? 'Column type mismatch — run this SQL in Supabase to fix:'
+        : `Save failed: ${error.message}`);
       // Keep the optimistic entry visible so user isn't confused
     } else if (data) {
       // Replace temp id with real DB id
@@ -338,11 +341,9 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
         {linkError && (
           <div style={{ margin: '8px 14px', padding: '8px 10px', background: 'var(--red-bg)', borderRadius: 7, fontSize: 11, color: 'var(--red)', lineHeight: 1.5 }}>
             ⚠ {linkError}
-            <div style={{ marginTop: 4, fontWeight: 600 }}>
-              Run this SQL in Supabase to fix:
-            </div>
-            <code style={{ fontSize: 10, fontFamily: 'var(--mono)', display: 'block', marginTop: 2, wordBreak: 'break-all' }}>
-              {`create table if not exists wiki_links (id uuid default gen_random_uuid() primary key, page_id uuid references wiki_pages(id) on delete cascade, workspace_id uuid, entity_type text, entity_id text, metadata jsonb, created_at timestamptz default now());`}
+            <div style={{ marginTop: 4, fontWeight: 600 }}>Run this SQL in Supabase SQL Editor:</div>
+            <code style={{ fontSize: 10, fontFamily: 'var(--mono)', display: 'block', marginTop: 4, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>
+              {`ALTER TABLE wiki_links ALTER COLUMN entity_id TYPE text USING entity_id::text;\nALTER TABLE wiki_links ADD COLUMN IF NOT EXISTS metadata jsonb;\nNOTIFY pgrst, 'reload schema';`}
             </code>
           </div>
         )}
