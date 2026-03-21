@@ -19,6 +19,7 @@ export default function ManageModal({
   onTeamDeleted,
   onTeamMembershipsChanged,
   onWorkspaceDeleted,
+  onMemberUpdated,
 }) {
   const [activeTab, setActiveTab]     = useState('members');
   const [newTeam, setNewTeam]         = useState('');
@@ -167,6 +168,8 @@ export default function ManageModal({
       showToast(`Failed: ${error.message}`, true);
     } else {
       showToast(`${mem.full_name} is now a ${level.charAt(0).toUpperCase() + level.slice(1)}`);
+      // Propagate to parent so allMembers stays in sync across modal close/reopen
+      onMemberUpdated?.({ ...mem, permission_level: level });
     }
     setSavingRole(null);
   };

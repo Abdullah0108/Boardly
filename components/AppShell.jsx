@@ -1274,6 +1274,9 @@ export default function AppShell() {
             if (activeTeam?.id === teamId) setActiveTeam(null);
           }}
           onTeamMembershipsChanged={onTeamMembershipsChanged}
+          onMemberUpdated={(updatedMember) => {
+            setAllMembers(prev => prev.map(m => m.id === updatedMember.id ? updatedMember : m));
+          }}
           onWorkspaceDeleted={(wsId) => {
             setMemberships((prev) => prev.filter((ms) => ms.workspace?.id !== wsId));
             const remaining = memberships.filter((ms) => ms.workspace?.id !== wsId);
