@@ -32,10 +32,12 @@ export default function ManageModal({
   const [deletingWs, setDeletingWs]         = useState(false);
   const [savingRole, setSavingRole]         = useState(null); // user_id being saved
 
-  // Local optimistic copy — updates instantly so checkboxes are always correct
-  const [localTmLinks, setLocalTmLinks] = useState(teamMemberLinks);
+  // Local optimistic copies — update instantly without waiting for realtime
+  const [localTmLinks,  setLocalTmLinks]  = useState(teamMemberLinks);
+  const [localMembers,  setLocalMembers]  = useState(members);
   const [confirmState, setConfirmState] = useState(null); // { title, message, onConfirm }
   useEffect(() => { setLocalTmLinks(teamMemberLinks); }, [teamMemberLinks]);
+  useEffect(() => { setLocalMembers(members); }, [members]);
 
   const showToast = (msg, err = false) => {
     setAssignToast({ msg, err });
@@ -153,12 +155,19 @@ export default function ManageModal({
 
   const updatePermissionLevel = async (mem, level) => {
     setSavingRole(mem.user_id);
+    // Optimistic update — badge changes instantly
+    setLocalMembers(prev => prev.map(m => m.id === mem.id ? { ...m, permission_level: level } : m));
     const { error } = await supabase
       .from('members')
       .update({ permission_level: level })
       .eq('id', mem.id);
-    if (error) showToast(`Failed: ${error.message}`, true);
-    else showToast(`${mem.full_name} is now a ${level.charAt(0).toUpperCase() + level.slice(1)}`);
+    if (error) {
+      // Revert on failure
+      setLocalMembers(prev => prev.map(m => m.id === mem.id ? { ...m, permission_level: mem.permission_level } : m));
+      showToast(`Failed: ${error.message}`, true);
+    } else {
+      showToast(`${mem.full_name} is now a ${level.charAt(0).toUpperCase() + level.slice(1)}`);
+    }
     setSavingRole(null);
   };
 
@@ -209,7 +218,7 @@ export default function ManageModal({
           {/* ── Members Tab ── */}
           {activeTab === 'members' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {members.map((m) => {
+              {localMembers.map((m) => {
                 const memberTeams = getMemberTeams(m);
                 const isExpanded  = expandedMember === m.id;
                 return (
