@@ -3702,3 +3702,105 @@ html, body { height: 100%; }
   .cal-month-cell { min-height: 60px; }
   .cal-title { font-size: 13px; min-width: 80px; }
 }
+
+/* ── Google Calendar panel ── */
+.gcal-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--surface);
+}
+.gcal-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: 10px;
+}
+.gcal-desc {
+  font-size: 12px;
+  color: var(--text3);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+.gcal-connect-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 1px solid #4285F4;
+  border-radius: 8px;
+  background: #fff;
+  color: #3c4043;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: box-shadow .15s, background .15s;
+  font-family: var(--sans);
+}
+.gcal-connect-btn:hover {
+  box-shadow: 0 1px 6px rgba(66,133,244,.4);
+  background: #f8f9fa;
+}
+[data-theme="dark"] .gcal-connect-btn {
+  background: #2d2d2d;
+  color: #e8eaed;
+  border-color: #4285F4;
+}
+[data-theme="dark"] .gcal-connect-btn:hover { background: #3c3c3c; }
+.gcal-connected-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text2);
+  margin-bottom: 4px;
+}
+.gcal-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #34A853;
+  flex-shrink: 0;
+}
+.gcal-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.gcal-last-synced {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: var(--mono);
+  margin-bottom: 4px;
+}
+.gcal-sync-btn {
+  flex: 1;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid #4285F4;
+  border-radius: 7px;
+  background: rgba(66,133,244,.08);
+  color: #4285F4;
+  cursor: pointer;
+  transition: background .12s;
+}
+.gcal-sync-btn:hover:not(:disabled) { background: rgba(66,133,244,.16); }
+.gcal-sync-btn:disabled { opacity: .5; cursor: not-allowed; }
+.gcal-disconnect-btn {
+  padding: 5px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  transition: color .12s, border-color .12s;
+}
+.gcal-disconnect-btn:hover { color: var(--red); border-color: var(--red); }

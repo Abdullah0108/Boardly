@@ -817,6 +817,38 @@ END $$;
 NOTIFY pgrst, 'reload schema';
 
 -- ──────────────────────────────────────────────────────────────
+-- SECTION 25: GOOGLE CALENDAR OAUTH TOKENS
+-- Run this in Supabase SQL Editor to enable Google Calendar sync.
+-- ──────────────────────────────────────────────────────────────
+
+-- Stores OAuth 2.0 tokens per user (one Google account per user).
+-- Tokens are server-side only — never exposed to the client.
+CREATE TABLE IF NOT EXISTS google_calendar_tokens (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id        uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  workspace_id   uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  access_token   text NOT NULL,
+  refresh_token  text,
+  token_expiry   timestamptz,
+  google_email   text NOT NULL DEFAULT '',
+  calendar_id    text NOT NULL DEFAULT 'primary',
+  sync_token     text NOT NULL DEFAULT '',   -- Google incremental sync token
+  last_synced    timestamptz,
+  created_at     timestamptz DEFAULT now(),
+  updated_at     timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gct_user ON google_calendar_tokens(user_id);
+
+ALTER TABLE google_calendar_tokens ENABLE ROW LEVEL SECURITY;
+
+-- Users can only access their own tokens via client (service role bypasses this)
+CREATE POLICY "gct_own_row" ON google_calendar_tokens
+  FOR ALL USING (user_id = auth.uid());
+
+NOTIFY pgrst, 'reload schema';
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication

@@ -101,8 +101,24 @@ export default function EventModal({
   const [saving,        setSaving]        = useState(false);
   const [deleting,      setDeleting]      = useState(false);
   const [error,         setError]         = useState('');
+  const [syncToGoogle,  setSyncToGoogle]  = useState(false);
+  const [gcalConnected, setGcalConnected] = useState(false);
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
 
   const titleRef = useRef(null);
+
+  // ── Check if Google Calendar is connected (for the "sync to Google" checkbox)
+  useEffect(() => {
+    if (!userId) return;
+    fetch(`/api/calendar/google/status?userId=${userId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        setGcalConnected(d.connected || false);
+        // Auto-check sync for existing events that have a gcal_event_id
+        if (event?.gcal_event_id) setSyncToGoogle(true);
+      })
+      .catch(() => {});
+  }, [userId]); // eslint-disable-line
 
   // ── Seed form from event or initialDate
   useEffect(() => {
@@ -231,6 +247,31 @@ export default function EventModal({
         await supabase.from('calendar_attendees').insert(
           attendeeIds.map((uid) => ({ event_id: savedEvent.id, user_id: uid, status: 'pending' }))
         );
+      }
+    }
+
+    // ── Push to Google Calendar if connected and checkbox is on
+    if (syncToGoogle && gcalConnected && savedEvent) {
+      setSyncingGoogle(true);
+      try {
+        const res = await fetch('/api/calendar/google/sync', {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ userId, event: savedEvent }),
+        });
+        const result = await res.json();
+        if (result.gcalEventId && savedEvent?.id) {
+          // Store the gcal_event_id back on our event record
+          await supabase
+            .from('calendar_events')
+            .update({ gcal_event_id: result.gcalEventId })
+            .eq('id', savedEvent.id);
+          savedEvent = { ...savedEvent, gcal_event_id: result.gcalEventId };
+        }
+      } catch {
+        // Non-fatal — event is saved, just not synced to Google
+      } finally {
+        setSyncingGoogle(false);
       }
     }
 
@@ -487,6 +528,36 @@ export default function EventModal({
           {error && <div className="form-error" style={{ marginTop: 8 }}>{error}</div>}
         </div>
 
+        {/* Google sync checkbox — only shown when Google Calendar is connected */}
+        {gcalConnected && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 8,
+            padding: '8px 20px', borderTop: '1px solid var(--border)',
+            background: 'var(--surface2)',
+          }}>
+            <input
+              type="checkbox"
+              id="ev-gcal-sync"
+              checked={syncToGoogle}
+              onChange={(e) => setSyncToGoogle(e.target.checked)}
+              style={{ accentColor: '#4285F4', width: 14, height: 14 }}
+            />
+            <label htmlFor="ev-gcal-sync" style={{ fontSize: 12, color: 'var(--text2)', cursor: 'pointer', userSelect: 'none' }}>
+              {syncingGoogle ? 'Syncing to Google Calendar…' : (event?.gcal_event_id ? 'Update in Google Calendar' : 'Also add to Google Calendar')}
+            </label>
+            {event?.gcal_event_id && (
+              <a
+                href={`https://calendar.google.com/calendar/r`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ fontSize: 11, color: '#4285F4', marginLeft: 'auto' }}
+              >
+                View in Google ↗
+              </a>
+            )}
+          </div>
+        )}
+
         {/* Footer */}
         <div className="ev-modal-footer">
           {!isNew && (
@@ -500,8 +571,8 @@ export default function EventModal({
             </button>
           )}
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-            <Check size={13} /> {saving ? 'Saving…' : isNew ? 'Create Event' : 'Save Changes'}
+          <button className="btn btn-primary" onClick={handleSave} disabled={saving || syncingGoogle}>
+            <Check size={13} /> {saving || syncingGoogle ? 'Saving…' : isNew ? 'Create Event' : 'Save Changes'}
           </button>
         </div>
       </div>

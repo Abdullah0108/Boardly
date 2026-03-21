@@ -33,9 +33,11 @@ const nextConfig = {
               "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
-              "img-src 'self' data: blob: https://*.supabase.co",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+              "img-src 'self' data: blob: https://*.supabase.co https://lh3.googleusercontent.com",
+              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com",
               "frame-ancestors 'self'",
+              // Google OAuth popup — needed when redirect opens accounts.google.com
+              "frame-src https://accounts.google.com",
             ].join('; '),
           },
         ],
