@@ -32,7 +32,7 @@ export default function Sidebar({
   const avatarColor = member?.settings?.avatarColor ?? '#3b82f6';
 
   return (
-    <aside className={`sidebar${isOpen ? ' open' : ''}${isCollapsed ? ' desk-collapsed' : ''}`}>
+    <aside className={`sidebar${isOpen ? ' open' : ''}${isCollapsed && !isOpen ? ' desk-collapsed' : ''}`}>
       {/* Logo */}
       <div className="sidebar-logo">
         <div className="logo-mark">
