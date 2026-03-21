@@ -63,7 +63,14 @@ export default function Sidebar({
 
       {/* Teams nav */}
       <nav className="sidebar-nav">
-        <div className="nav-sec">Teams</div>
+        <button
+          className={`nav-btn${view === 'dashboard' ? ' active' : ''}`}
+          onClick={() => { setView('dashboard'); onClose(); }}
+        >
+          <IconDashboard size={14} /> Dashboard
+        </button>
+
+        <div className="nav-sec" style={{ marginTop: 10 }}>Teams</div>
         {myTeams.length === 0 && (
           <div style={{ fontSize: 11, color: 'var(--text3)', padding: '4px 10px 8px', lineHeight: 1.5 }}>
             Not assigned to any team yet.
@@ -149,12 +156,6 @@ export default function Sidebar({
           onClick={() => { setView('calendar'); onClose(); }}
         >
           <IconCalendar size={14} /> Calendar
-        </button>
-        <button
-          className={`nav-btn${view === 'dashboard' ? ' active' : ''}`}
-          onClick={() => { setView('dashboard'); onClose(); }}
-        >
-          <IconDashboard size={14} /> Dashboard
         </button>
       </nav>
 
