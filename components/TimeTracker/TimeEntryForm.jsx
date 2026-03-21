@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import CustomSelect from '@/components/CustomSelect';
 import { X, Check, Trash } from '@/components/icons';
 import { IconBillable } from '@/components/icons';
 import { uid } from '@/lib/constants';
@@ -170,16 +171,17 @@ export default function TimeEntryForm({ entry, workspaceId, userId, tickets = []
           {/* Ticket link */}
           <div className="field">
             <div className="flabel">Linked Ticket <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></div>
-            <select
-              className="fselect"
+            <CustomSelect
               value={ticketId}
-              onChange={(e) => setTicketId(e.target.value)}
-            >
-              <option value="">— No ticket —</option>
-              {tickets.map((t) => (
-                <option key={t.id} value={String(t.id)}>#{String(t.id).slice(-6).toUpperCase()} {t.title}</option>
-              ))}
-            </select>
+              onChange={setTicketId}
+              options={[
+                { value: '', label: '— No ticket —' },
+                ...tickets.map((t) => ({
+                  value: String(t.id),
+                  label: `#${String(t.id).slice(-6).toUpperCase()} ${t.title}`,
+                })),
+              ]}
+            />
           </div>
 
           {/* Notes */}

@@ -101,12 +101,26 @@ body {
   background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px;
   color: var(--text); font-family: var(--sans); font-size: 13px; padding: 9px 12px;
   outline: none; transition: border-color .14s, box-shadow .14s; width: 100%;
-  font-weight: 500;
+  font-weight: 500; box-sizing: border-box;
 }
 .finput:focus, .fselect:focus, .ftextarea:focus { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-bg); }
 .finput::placeholder, .ftextarea::placeholder { color: var(--text3); }
-.fselect { appearance: none; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px; }
+.fselect {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; padding-right: 30px;
+  color-scheme: light;
+}
+[data-theme="dark"] .fselect { color-scheme: dark; }
+.fselect option { background: var(--surface); color: var(--text); font-family: var(--sans); }
 .ftextarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+
+/* ── GLOBAL NATIVE SELECT RESET (all <select> not using .fselect) ── */
+select:not(.fselect):not(.tt-filter-select):not(.share-perm-select):not(.ep-select):not(.ln-form-select) {
+  font-family: var(--sans); color: var(--text); background: var(--surface);
+}
+select option { background: var(--surface); color: var(--text); }
 
 /* ── DATE INPUT ── */
 input[type="date"].finput { color-scheme: light; cursor: pointer; }
@@ -496,26 +510,51 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
   display: flex; align-items: center; gap: 8px; width: 100%;
   background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px;
   color: var(--text); font-family: var(--sans); font-size: 13px; font-weight: 500;
-  padding: 9px 12px; cursor: pointer; transition: border-color .14s;
+  padding: 9px 12px; cursor: pointer; transition: border-color .14s, box-shadow .14s;
   text-align: left;
 }
-.csel-trigger:hover { border-color: var(--border2); }
-.csel-trigger:focus { outline: none; border-color: var(--text); }
+.csel-trigger:hover { border-color: var(--border2); background: var(--surface2); }
+.csel-trigger:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px var(--accent-bg); }
 .csel-value { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .csel-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .csel-dropdown {
-  position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 300;
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 400;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  box-shadow: var(--sh-lg); overflow: hidden; animation: fadeIn .1s ease;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.07);
+  overflow: hidden; animation: fadeIn .1s ease; max-height: 260px; overflow-y: auto;
 }
 .csel-option {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px;
   border: none; background: none; cursor: pointer; font-family: var(--sans);
-  font-size: 13px; font-weight: 500; color: var(--text2); text-align: left; transition: background .1s;
+  font-size: 13px; font-weight: 500; color: var(--text2); text-align: left;
+  transition: background .08s, color .08s;
 }
 .csel-option:hover { background: var(--surface2); color: var(--text); }
-.csel-option.active { background: var(--surface3); color: var(--text); font-weight: 600; }
-.csel-check { margin-left: auto; font-size: 12px; opacity: .6; }
+.csel-option.active {
+  background: var(--accent-bg); color: var(--accent); font-weight: 600;
+}
+.csel-check { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--accent); opacity: 1; }
+
+/* ── Filter selects (time tracker, etc.) ── */
+.tt-filter-select, .share-perm-select {
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-color: var(--surface2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center;
+  padding-right: 26px !important;
+  border: 1px solid var(--border); border-radius: 7px;
+  color: var(--text); font-family: var(--sans); font-size: 12px; font-weight: 500;
+  cursor: pointer; outline: none; transition: border-color .14s, box-shadow .14s;
+  color-scheme: light;
+}
+[data-theme="dark"] .tt-filter-select,
+[data-theme="dark"] .share-perm-select { color-scheme: dark; }
+.tt-filter-select:hover, .share-perm-select:hover { border-color: var(--border2); background-color: var(--surface3); }
+.tt-filter-select:focus, .share-perm-select:focus { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent-bg); }
+.tt-filter-select option, .share-perm-select option { background: var(--surface); color: var(--text); font-family: var(--sans); }
+
+/* Compact version for share modal */
+.share-perm-select { height: 28px; padding: 0 24px 0 8px; font-size: 11px; border-radius: 6px; }
 
 /* ── ORG LOGO IMAGE ── */
 .org-logo-img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
