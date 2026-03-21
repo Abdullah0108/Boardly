@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { COLS, uid, isOD, normalizeTicket } from '@/lib/constants';
 
@@ -75,7 +76,12 @@ async function joinViaToken(token, u) {
 /* ─────────────────────────────────────────────────────────────
    Main AppShell
 ───────────────────────────────────────────────────────────── */
+const VALID_VIEWS = ['board', 'todos', 'journal', 'chat', 'files', 'wiki', 'time', 'calendar', 'dashboard'];
+
 export default function AppShell() {
+  const router        = useRouter();
+  const searchParams  = useSearchParams();
+
   // ── Auth
   const [user, setUser]               = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -113,7 +119,8 @@ export default function AppShell() {
   const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const sidebarHideTimer = useRef(null);
-  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki' | 'time' | 'dashboard'
+  const initialView = VALID_VIEWS.includes(searchParams?.get('view')) ? searchParams.get('view') : 'board';
+  const [view, setView]               = useState(initialView);
 
   // ── Time tracking state
   const [activeTimer,   setActiveTimer]   = useState(null);  // running time_entry or null
@@ -126,6 +133,10 @@ export default function AppShell() {
   const handleSetView = (newView) => {
     setView(newView);
     setSidebarOpen(false); // always close mobile drawer on navigation
+    // Update URL so reload stays on the same tab
+    const params = new URLSearchParams(window.location.search);
+    params.set('view', newView);
+    router.replace(`/app?${params.toString()}`, { scroll: false });
     if (DUAL_SIDEBAR_VIEWS.includes(newView)) {
       setMainSidebarCollapsed(true);
       setSidebarHovered(false);

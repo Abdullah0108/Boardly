@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import AppShell from '@/components/AppShell';
 
 // Prevent search engines from indexing the auth-gated app shell
@@ -6,5 +7,9 @@ export const metadata = {
 };
 
 export default function AppPage() {
-  return <AppShell />;
+  return (
+    <Suspense>
+      <AppShell />
+    </Suspense>
+  );
 }
