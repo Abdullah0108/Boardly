@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { IconBook, IconPlus2, IconStar, IconEye, IconTemplate, IconStarFilled } from '@/components/icons';
+import WikiPageIcon from './WikiPageIcon';
 
 function fmtDate(ts) {
   if (!ts) return '';
@@ -19,7 +20,7 @@ function fmtDate(ts) {
 function PageCard({ page, onClick }) {
   return (
     <div className="wiki-home-card" onClick={() => onClick(page)}>
-      <div className="wiki-home-card-icon">{page.icon || '📄'}</div>
+      <div className="wiki-home-card-icon"><WikiPageIcon icon={page.icon} size={20} /></div>
       <div className="wiki-home-card-info">
         <div className="wiki-home-card-title">{page.title || 'Untitled'}</div>
         <div className="wiki-home-card-meta">Updated {fmtDate(page.updated_at)}</div>
@@ -69,7 +70,7 @@ export default function WikiHome({ workspace, user, pages, onNewPage, onSelectPa
     <div className="wiki-home">
       {/* Hero */}
       <div className="wiki-home-hero">
-        <div className="wiki-home-hero-icon">📚</div>
+        <div className="wiki-home-hero-icon"><WikiPageIcon icon="handbook" size={48} /></div>
         <div className="wiki-home-hero-text">
           <h1>{workspace?.name} Wiki</h1>
           <p>Your team's knowledge base — docs, guides, and decisions all in one place.</p>
@@ -140,7 +141,7 @@ export default function WikiHome({ workspace, user, pages, onNewPage, onSelectPa
               .filter(p => !p.is_archived && !p.parent_id)
               .map(p => (
                 <div key={p.id} className="wiki-home-list-row" onClick={() => onSelectPage(p)}>
-                  <span className="wiki-home-list-icon">{p.icon || '📄'}</span>
+                  <span className="wiki-home-list-icon"><WikiPageIcon icon={p.icon} size={15} /></span>
                   <span className="wiki-home-list-title">{p.title || 'Untitled'}</span>
                   <span className="wiki-home-list-date">{fmtDate(p.updated_at)}</span>
                 </div>
@@ -149,7 +150,7 @@ export default function WikiHome({ workspace, user, pages, onNewPage, onSelectPa
         </section>
       ) : (
         <div className="wiki-home-empty">
-          <div style={{ fontSize: 48 }}>📝</div>
+          <div style={{ marginBottom: 12 }}><WikiPageIcon icon="doc" size={48} /></div>
           <div className="wiki-home-empty-title">No pages yet</div>
           <div className="wiki-home-empty-sub">Create your first page to start building your team's knowledge base.</div>
           <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={() => onNewPage(null)}>

@@ -464,6 +464,148 @@ ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS attachments jsonb NOT NULL 
 ALTER TABLE todos ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
 
 -- ──────────────────────────────────────────────────────────────
+-- Section 21 — WIKI / KNOWLEDGE BASE TABLES
+--   wiki_pages, wiki_versions, wiki_favorites, wiki_recent, wiki_links
+-- ──────────────────────────────────────────────────────────────
+
+-- Main pages table
+CREATE TABLE IF NOT EXISTS wiki_pages (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  parent_id    uuid REFERENCES wiki_pages(id) ON DELETE SET NULL,
+  title        text NOT NULL DEFAULT 'Untitled',
+  icon         text NOT NULL DEFAULT 'doc',
+  content      jsonb NOT NULL DEFAULT '{"blocks":[]}'::jsonb,
+  content_text text NOT NULL DEFAULT '',
+  visibility   text NOT NULL DEFAULT 'workspace', -- 'workspace' | 'team' | 'private'
+  is_archived  bool NOT NULL DEFAULT false,
+  sort_order   int  NOT NULL DEFAULT 0,
+  created_by   uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_by   uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at   timestamptz DEFAULT now(),
+  updated_at   timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_wiki_pages_ws  ON wiki_pages(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_wiki_pages_par ON wiki_pages(parent_id);
+
+-- Version history
+CREATE TABLE IF NOT EXISTS wiki_versions (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id      uuid NOT NULL REFERENCES wiki_pages(id) ON DELETE CASCADE,
+  version_num  int  NOT NULL DEFAULT 1,
+  title        text NOT NULL DEFAULT '',
+  content      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  content_text text NOT NULL DEFAULT '',
+  edited_by    uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at   timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_wiki_ver_page ON wiki_versions(page_id);
+
+-- User favorites
+CREATE TABLE IF NOT EXISTS wiki_favorites (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id      uuid NOT NULL REFERENCES wiki_pages(id) ON DELETE CASCADE,
+  user_id      uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  created_at   timestamptz DEFAULT now(),
+  UNIQUE(page_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wiki_fav_user ON wiki_favorites(user_id, workspace_id);
+
+-- Recent views
+CREATE TABLE IF NOT EXISTS wiki_recent (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id      uuid NOT NULL REFERENCES wiki_pages(id) ON DELETE CASCADE,
+  user_id      uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  viewed_at    timestamptz DEFAULT now(),
+  UNIQUE(page_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_wiki_rec_user ON wiki_recent(user_id, workspace_id);
+
+-- Linked items (tasks, files, URLs, uploads)
+CREATE TABLE IF NOT EXISTS wiki_links (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  page_id      uuid NOT NULL REFERENCES wiki_pages(id) ON DELETE CASCADE,
+  workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  entity_type  text NOT NULL,   -- 'ticket' | 'todo' | 'file' | 'journal' | 'url' | 'upload'
+  entity_id    text NOT NULL,   -- UUID or URL
+  metadata     jsonb,           -- { label: string } for URLs/uploads
+  created_at   timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_wiki_links_page ON wiki_links(page_id);
+
+-- ── RLS for wiki tables ──
+ALTER TABLE wiki_pages     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wiki_versions  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wiki_favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wiki_recent    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wiki_links     ENABLE ROW LEVEL SECURITY;
+
+-- Helper: is user a member of this workspace?
+CREATE OR REPLACE FUNCTION is_workspace_member(ws_id uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = public STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM members WHERE workspace_id = ws_id AND user_id = auth.uid());
+$$;
+
+-- wiki_pages: workspace members can CRUD their workspace pages
+DROP POLICY IF EXISTS "wiki_pages_all" ON wiki_pages;
+CREATE POLICY "wiki_pages_all" ON wiki_pages
+  FOR ALL USING (is_workspace_member(workspace_id))
+  WITH CHECK (is_workspace_member(workspace_id));
+
+-- wiki_versions: workspace members can read/insert versions
+DROP POLICY IF EXISTS "wiki_versions_all" ON wiki_versions;
+CREATE POLICY "wiki_versions_all" ON wiki_versions
+  FOR ALL USING (
+    EXISTS (SELECT 1 FROM wiki_pages WHERE wiki_pages.id = wiki_versions.page_id
+            AND is_workspace_member(wiki_pages.workspace_id))
+  );
+
+-- wiki_favorites: users manage their own favorites
+DROP POLICY IF EXISTS "wiki_fav_all" ON wiki_favorites;
+CREATE POLICY "wiki_fav_all" ON wiki_favorites
+  FOR ALL USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+-- wiki_recent: users manage their own recent views
+DROP POLICY IF EXISTS "wiki_recent_all" ON wiki_recent;
+CREATE POLICY "wiki_recent_all" ON wiki_recent
+  FOR ALL USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+
+-- wiki_links: workspace members can read/write links
+DROP POLICY IF EXISTS "wiki_links_all" ON wiki_links;
+CREATE POLICY "wiki_links_all" ON wiki_links
+  FOR ALL USING (is_workspace_member(workspace_id))
+  WITH CHECK (is_workspace_member(workspace_id));
+
+-- Enable Realtime for wiki_pages so all editors see live updates
+ALTER PUBLICATION supabase_realtime ADD TABLE wiki_pages;
+
+-- ── Storage bucket for wiki file uploads ──
+INSERT INTO storage.buckets (id, name, public, file_size_limit)
+VALUES ('workspace-files', 'workspace-files', true, 52428800)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "wf_insert" ON storage.objects;
+CREATE POLICY "wf_insert" ON storage.objects
+  FOR INSERT WITH CHECK (bucket_id = 'workspace-files' AND auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "wf_select" ON storage.objects;
+CREATE POLICY "wf_select" ON storage.objects
+  FOR SELECT USING (bucket_id = 'workspace-files');
+
+DROP POLICY IF EXISTS "wf_delete" ON storage.objects;
+CREATE POLICY "wf_delete" ON storage.objects
+  FOR DELETE USING (bucket_id = 'workspace-files' AND auth.uid() IS NOT NULL);
+
+-- ── workspace_folders visibility column (for private/org folders) ──
+ALTER TABLE workspace_folders ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'private';
+
+NOTIFY pgrst, 'reload schema';
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication

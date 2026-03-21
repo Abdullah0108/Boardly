@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { X, SearchI } from '@/components/icons';
+import WikiPageIcon from './WikiPageIcon';
 
 function highlight(text, query) {
   if (!query || !text) return text;
@@ -88,10 +89,21 @@ export default function WikiSearch({ workspaceId, pages, onSelectPage, onClose }
         <div className="wiki-search-results">
           {loading && <div className="wiki-search-loading">Searching…</div>}
           {!loading && results.length === 0 && query && (
-            <div className="wiki-search-empty">No pages match "{query}"</div>
+            <div className="wiki-search-empty">
+              <strong>No results for "{query}"</strong>
+              Try a different keyword or browse pages below.
+            </div>
           )}
           {!loading && results.length === 0 && !query && (
-            <div className="wiki-search-empty">Start typing to search pages…</div>
+            <div className="wiki-search-empty">
+              <strong>Search your wiki</strong>
+              Type to find pages by title or content.
+            </div>
+          )}
+          {results.length > 0 && (
+            <div className="wiki-search-group-label">
+              {query ? `${results.length} result${results.length !== 1 ? 's' : ''}` : 'All pages'}
+            </div>
           )}
           {results.map((page, i) => {
             const snippet = extractSnippet(page, query);
@@ -102,7 +114,7 @@ export default function WikiSearch({ workspaceId, pages, onSelectPage, onClose }
                 onClick={() => { onSelectPage(page); onClose(); }}
                 onMouseEnter={() => setActiveIdx(i)}
               >
-                <div className="wiki-search-result-icon">{page.icon || '📄'}</div>
+                <div className="wiki-search-result-icon"><WikiPageIcon icon={page.icon} size={16} /></div>
                 <div className="wiki-search-result-body">
                   <div className="wiki-search-result-title">
                     {query ? highlight(page.title || 'Untitled', query) : (page.title || 'Untitled')}
@@ -119,9 +131,9 @@ export default function WikiSearch({ workspaceId, pages, onSelectPage, onClose }
         </div>
 
         <div className="wiki-search-footer">
-          <span>↑↓ navigate</span>
-          <span>↵ open</span>
-          <span>esc close</span>
+          <span><kbd>↑↓</kbd> navigate</span>
+          <span><kbd>↵</kbd> open</span>
+          <span><kbd>esc</kbd> close</span>
         </div>
       </div>
     </div>

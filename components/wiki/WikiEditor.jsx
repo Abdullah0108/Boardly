@@ -194,6 +194,7 @@ function Block({ block, index, blocks, onUpdate, onKeyDown, onFocus, activeId, o
         contentEditable
         suppressContentEditableWarning
         spellCheck
+        dir="ltr"
         className={`wiki-ce${!block.html ? ' wiki-ce-empty' : ''}${block.type === 'code' ? ' wiki-code-ce' : ''}`}
         data-ph={placeholder}
         onCompositionStart={() => { composing.current = true; }}
@@ -261,11 +262,13 @@ export default function WikiEditor({ value, onChange, readOnly = false }) {
   const containerRef = useRef(null);
   const saveTimer = useRef(null);
 
-  // Sync value prop on mount only
+  // Sync value prop — runs on mount and whenever the first block ID changes
+  // (page switch causes a full remount via key prop, so this handles both cases)
+  const firstBlockId = value?.blocks?.[0]?.id;
   useEffect(() => {
     if (value?.blocks?.length) setBlocks(value.blocks);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [firstBlockId]);
 
   const emitChange = useCallback((b) => {
     clearTimeout(saveTimer.current);

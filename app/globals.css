@@ -132,8 +132,17 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
   background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column;
-  transition: transform .25s cubic-bezier(.4,0,.2,1);
+  transition: width .22s cubic-bezier(.4,0,.2,1), transform .25s cubic-bezier(.4,0,.2,1), opacity .18s ease;
+  overflow: hidden;
 }
+/* Desktop sidebar collapsed state — triggered by dual-sidebar views (desktop only) */
+@media (min-width: 681px) {
+  .sidebar.desk-collapsed { width: 0; border-right: none; opacity: 0; pointer-events: none; }
+}
+
+/* Desktop sidebar toggle button — shown when main sidebar is collapsed */
+.desk-sidebar-toggle { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; border: none; background: none; color: var(--text3); cursor: pointer; flex-shrink: 0; transition: background .15s, color .15s; }
+.desk-sidebar-toggle:hover { background: var(--surface3); color: var(--text); }
 .sidebar-logo { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 9px; }
 .logo-mark { width: 30px; height: 30px; background: var(--text); border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .logo-text { font-size: 13px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -883,6 +892,7 @@ html, body { height: 100%; }
 /* Mobile (≤ 680px) */
 @media (max-width: 680px) {
   .hamburger { display: flex; }
+  .desk-sidebar-toggle { display: none !important; }
 
   /* Sidebar drawer */
   .sidebar {

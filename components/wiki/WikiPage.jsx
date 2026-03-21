@@ -9,8 +9,7 @@ import {
   IconLink2, IconMoreHoriz, IconPlus2, IconEye, IconTemplate, IconBook,
 } from '@/components/icons';
 import Avatar from '@/components/Avatar';
-
-const ICONS = ['📄','📝','📋','📚','🚀','💡','🔧','⚙️','🎯','✅','🔍','💼','📊','🗒️','🌟','⚖️','🔄','🎉','📖','🏗️'];
+import WikiPageIcon, { WIKI_ICON_OPTIONS } from './WikiPageIcon';
 
 function fmtDate(ts) {
   if (!ts) return '';
@@ -112,43 +111,204 @@ function VersionHistory({ pageId, onRestore, onClose, allMembers }) {
   );
 }
 
+/* ─── Link type metadata ─── */
+const LINK_TABS = [
+  { key: 'ticket',  label: 'Tasks',   icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>
+    </svg>
+  )},
+  { key: 'todo',    label: 'My Tasks', icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+    </svg>
+  )},
+  { key: 'file',    label: 'Files',    icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+    </svg>
+  )},
+  { key: 'journal', label: 'Journal',  icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+    </svg>
+  )},
+  { key: 'url',     label: 'URL',      icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+    </svg>
+  )},
+  { key: 'upload',  label: 'Upload',   icon: (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+  )},
+];
+
 /* ─── Linked items panel ─── */
 function LinkedItems({ page, workspaceId, tickets, onClose }) {
-  const [links, setLinks] = useState([]);
+  const [links, setLinks]     = useState([]);
   const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [ticketSearch, setTicketSearch] = useState('');
+  const [adding, setAdding]   = useState(false);
+  const [activeTab, setActiveTab] = useState('ticket');
+  const [search, setSearch]   = useState('');
+  const [urlInput, setUrlInput]     = useState('');
+  const [urlLabel, setUrlLabel]     = useState('');
+  const [items, setItems]     = useState([]); // fetched items for current tab
+  const [itemsLoading, setItemsLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const fileInputRef = useRef(null);
 
+  /* load existing links */
   useEffect(() => {
-    supabase
-      .from('wiki_links')
-      .select('*')
-      .eq('page_id', page.id)
+    supabase.from('wiki_links').select('*').eq('page_id', page.id)
       .then(({ data }) => { setLinks(data ?? []); setLoading(false); });
   }, [page.id]);
 
-  const addLink = async (entityType, entityId) => {
-    const { data } = await supabase.from('wiki_links').insert({
+  /* fetch items whenever tab or search changes */
+  useEffect(() => {
+    if (!adding) return;
+    if (activeTab === 'url' || activeTab === 'upload') { setItems([]); return; }
+    setItemsLoading(true);
+    const q = search.toLowerCase();
+
+    if (activeTab === 'ticket') {
+      const filtered = (tickets || []).filter(t =>
+        !links.some(l => l.entity_type === 'ticket' && l.entity_id === t.id) &&
+        t.title?.toLowerCase().includes(q)
+      ).slice(0, 10);
+      setItems(filtered.map(t => ({ id: t.id, title: t.title })));
+      setItemsLoading(false);
+      return;
+    }
+
+    const queries = {
+      todo:    supabase.from('todos').select('id, text').eq('workspace_id', workspaceId).ilike('text', `%${q}%`).limit(10),
+      file:    supabase.from('workspace_files').select('id, name').eq('workspace_id', workspaceId).ilike('name', `%${q}%`).limit(10),
+      journal: supabase.from('journal_entries').select('id, title, date').eq('workspace_id', workspaceId).ilike('title', `%${q}%`).limit(10),
+    };
+
+    queries[activeTab]?.then(({ data }) => {
+      const linked = new Set(links.filter(l => l.entity_type === activeTab).map(l => l.entity_id));
+      const mapped = (data || [])
+        .filter(item => !linked.has(item.id))
+        .map(item => ({
+          id: item.id,
+          title: item.text || item.name || item.title || item.date || item.id,
+        }));
+      setItems(mapped);
+      setItemsLoading(false);
+    });
+  }, [adding, activeTab, search, tickets, links, workspaceId]);
+
+  const addLink = async (entityType, entityId, label = null) => {
+    setLinkError('');
+    const { data, error } = await supabase.from('wiki_links').insert({
       page_id: page.id,
       workspace_id: workspaceId,
       entity_type: entityType,
-      entity_id: entityId,
+      entity_id: String(entityId).slice(0, 2000), // guard URL length
+      ...(label ? { metadata: { label } } : {}),
     }).select().single();
-    if (data) setLinks(prev => [...prev, data]);
+
+    if (error) {
+      // Table might not exist — store link locally as a fallback and surface the error
+      setLinkError(`Couldn't save to database. Run the SQL migration in Supabase. Error: ${error.message}`);
+      // Still show in UI temporarily so the user sees it worked locally
+      const tempLink = {
+        id: `temp_${Date.now()}`,
+        page_id: page.id,
+        entity_type: entityType,
+        entity_id: String(entityId),
+        metadata: label ? { label } : null,
+      };
+      setLinks(prev => [...prev, tempLink]);
+    } else if (data) {
+      setLinks(prev => [...prev, data]);
+    }
+
     setAdding(false);
+    setSearch('');
+    setUrlInput('');
+    setUrlLabel('');
+  };
+
+  const addUrl = () => {
+    if (!urlInput.trim()) return;
+    let url = urlInput.trim();
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const label = urlLabel.trim() || url;
+    addLink('url', url, label);
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setLinkError('');
+    try {
+      const path = `wiki-links/${workspaceId}/${page.id}/${Date.now()}_${file.name}`;
+      const { error: upErr } = await supabase.storage
+        .from('workspace-files')
+        .upload(path, file, { upsert: false });
+      if (upErr) {
+        // Storage bucket may not exist — link by name only
+        await addLink('upload', `local://${file.name}`, file.name);
+      } else {
+        const { data: { publicUrl } } = supabase.storage.from('workspace-files').getPublicUrl(path);
+        await addLink('upload', publicUrl, file.name);
+      }
+    } catch (err) {
+      setLinkError(`Upload failed: ${err.message}`);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const removeLink = async (linkId) => {
-    await supabase.from('wiki_links').delete().eq('id', linkId);
     setLinks(prev => prev.filter(l => l.id !== linkId));
+    if (!String(linkId).startsWith('temp_')) {
+      await supabase.from('wiki_links').delete().eq('id', linkId);
+    }
   };
 
-  const linkedTicketIds = new Set(links.filter(l => l.entity_type === 'ticket').map(l => l.entity_id));
-  const linkedTickets = tickets?.filter(t => linkedTicketIds.has(t.id)) || [];
-  const filteredTickets = tickets?.filter(t =>
-    !linkedTicketIds.has(t.id) &&
-    t.title?.toLowerCase().includes(ticketSearch.toLowerCase())
-  ).slice(0, 8) || [];
+  /* render a single linked item row */
+  const renderLink = (link) => {
+    const tab = LINK_TABS.find(t => t.key === link.entity_type);
+    let title = link.entity_id;
+    let href = null;
+
+    if (link.entity_type === 'ticket') {
+      title = tickets?.find(t => t.id === link.entity_id)?.title || link.entity_id;
+    } else if (link.entity_type === 'url') {
+      title = link.metadata?.label || link.entity_id;
+      href = link.entity_id;
+    } else if (link.entity_type === 'upload') {
+      title = link.metadata?.label || link.entity_id;
+      href = link.entity_id.startsWith('local://') ? null : link.entity_id;
+    }
+
+    return (
+      <div key={link.id} className="wiki-links-row">
+        <span className="wiki-links-row-icon" style={{ color: 'var(--text3)' }}>{tab?.icon}</span>
+        {href
+          ? <a href={href} target="_blank" rel="noopener noreferrer" className="wiki-links-row-title" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{title}</a>
+          : <span className="wiki-links-row-title">{title}</span>
+        }
+        <button className="wiki-links-remove" onClick={() => removeLink(link.id)}>
+          <X />
+        </button>
+      </div>
+    );
+  };
+
+  /* group links by type for display */
+  const linksByType = LINK_TABS.map(tab => ({
+    ...tab,
+    items: links.filter(l => l.entity_type === tab.key),
+  })).filter(g => g.items.length > 0);
 
   return (
     <div className="wiki-links-panel">
@@ -157,7 +317,7 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
           <IconLink2 size={13} /> <span style={{ fontWeight: 600, fontSize: 13 }}>Linked Items</span>
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <button className="wiki-nav-act" onClick={() => setAdding(v => !v)}>
+          <button className="wiki-nav-act" title="Add link" onClick={() => { setAdding(v => !v); setSearch(''); }}>
             <IconPlus2 size={12} />
           </button>
           <button className="ibtn" onClick={onClose}><X /></button>
@@ -167,63 +327,159 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
       <div className="wiki-links-body">
         {loading && <div style={{ fontSize: 12, color: 'var(--text3)', padding: 12 }}>Loading…</div>}
 
-        {linkedTickets.length > 0 && (
-          <div className="wiki-links-section">
-            <div className="wiki-links-sec-label">Tasks</div>
-            {linkedTickets.map(t => (
-              <div key={t.id} className="wiki-links-row">
-                <span className="wiki-links-row-icon">🎫</span>
-                <span className="wiki-links-row-title">{t.title}</span>
-                <button
-                  className="wiki-links-remove"
-                  onClick={() => removeLink(links.find(l => l.entity_id === t.id)?.id)}
-                >
-                  <X />
-                </button>
-              </div>
-            ))}
+        {linkError && (
+          <div style={{ margin: '8px 14px', padding: '8px 10px', background: 'var(--red-bg)', borderRadius: 7, fontSize: 11, color: 'var(--red)', lineHeight: 1.5 }}>
+            ⚠ {linkError}
+            <div style={{ marginTop: 4, fontWeight: 600 }}>
+              Run this SQL in Supabase to fix:
+            </div>
+            <code style={{ fontSize: 10, fontFamily: 'var(--mono)', display: 'block', marginTop: 2, wordBreak: 'break-all' }}>
+              {`create table if not exists wiki_links (id uuid default gen_random_uuid() primary key, page_id uuid references wiki_pages(id) on delete cascade, workspace_id uuid, entity_type text, entity_id text, metadata jsonb, created_at timestamptz default now());`}
+            </code>
           </div>
         )}
+
+        {/* Existing links grouped by type */}
+        {!loading && linksByType.map(group => (
+          <div key={group.key} className="wiki-links-section">
+            <div className="wiki-links-sec-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              {group.icon} {group.label}
+            </div>
+            {group.items.map(renderLink)}
+          </div>
+        ))}
 
         {links.length === 0 && !loading && !adding && (
           <div className="wiki-links-empty">
-            No linked items yet.
-            <button className="wiki-links-add-btn" onClick={() => setAdding(true)}>
-              Link a task
-            </button>
+            <span>No linked items yet.</span>
+            <button className="wiki-links-add-btn" onClick={() => setAdding(true)}>Add a link</button>
           </div>
         )}
 
-        {/* Add ticket search */}
+        {/* Add link panel */}
         {adding && (
           <div className="wiki-links-add">
-            <div className="wiki-links-sec-label">Link a task</div>
-            <input
-              className="finput"
-              placeholder="Search tasks…"
-              value={ticketSearch}
-              onChange={e => setTicketSearch(e.target.value)}
-              autoFocus
-            />
-            <div className="wiki-links-results">
-              {filteredTickets.map(t => (
+            {/* Type tabs */}
+            <div className="wl-tabs">
+              {LINK_TABS.map(tab => (
                 <button
-                  key={t.id}
-                  className="wiki-links-result-row"
-                  onClick={() => addLink('ticket', t.id)}
+                  key={tab.key}
+                  className={`wl-tab${activeTab === tab.key ? ' active' : ''}`}
+                  onClick={() => { setActiveTab(tab.key); setSearch(''); setItems([]); }}
                 >
-                  <span>🎫</span>
-                  <span>{t.title}</span>
+                  {tab.icon} {tab.label}
                 </button>
               ))}
-              {filteredTickets.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--text3)', padding: '8px 0' }}>
-                  {ticketSearch ? 'No matching tasks' : 'No tasks available'}
-                </div>
-              )}
             </div>
+
+            {/* URL tab */}
+            {activeTab === 'url' ? (
+              <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <input
+                  className="finput"
+                  placeholder="https://example.com"
+                  value={urlInput}
+                  onChange={e => setUrlInput(e.target.value)}
+                  autoFocus
+                  onKeyDown={e => e.key === 'Enter' && addUrl()}
+                />
+                <input
+                  className="finput"
+                  placeholder="Label (optional)"
+                  value={urlLabel}
+                  onChange={e => setUrlLabel(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && addUrl()}
+                />
+                <button
+                  className="btn btn-primary"
+                  style={{ fontSize: 12, padding: '5px 12px', alignSelf: 'flex-start' }}
+                  onClick={addUrl}
+                  disabled={!urlInput.trim()}
+                >
+                  Add link
+                </button>
+              </div>
+            ) : activeTab === 'upload' ? (
+              <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 12, color: 'var(--text3)', lineHeight: 1.5 }}>
+                  Pick a file from your computer to attach to this page.
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  style={{ display: 'none' }}
+                  onChange={handleFileUpload}
+                />
+                <button
+                  className="btn"
+                  style={{ fontSize: 12, padding: '7px 14px', display: 'flex', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                >
+                  {LINK_TABS.find(t => t.key === 'upload')?.icon}
+                  {uploading ? 'Uploading…' : 'Choose file…'}
+                </button>
+              </div>
+            ) : (
+              <div style={{ padding: '8px 0' }}>
+                <input
+                  className="finput"
+                  placeholder={`Search ${LINK_TABS.find(t => t.key === activeTab)?.label?.toLowerCase()}…`}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  autoFocus
+                />
+                <div className="wiki-links-results" style={{ marginTop: 6 }}>
+                  {itemsLoading && <div style={{ fontSize: 12, color: 'var(--text3)', padding: '8px 10px' }}>Searching…</div>}
+                  {!itemsLoading && items.map(item => (
+                    <button
+                      key={item.id}
+                      className="wiki-links-result-row"
+                      onClick={() => addLink(activeTab, item.id)}
+                    >
+                      {LINK_TABS.find(t => t.key === activeTab)?.icon}
+                      <span>{item.title}</span>
+                    </button>
+                  ))}
+                  {!itemsLoading && items.length === 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text3)', padding: '8px 10px' }}>
+                      {search ? 'No results found' : 'No items available'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/* ─── In-app confirm modal ─── */
+function ConfirmModal({ title, message, confirmLabel = 'Confirm', danger = true, onConfirm, onCancel }) {
+  return (
+    <div className="wiki-confirm-overlay" onClick={e => e.target === e.currentTarget && onCancel()}>
+      <div className="wiki-confirm-box">
+        <div className="wiki-confirm-box-icon" style={danger ? {} : { background: 'var(--accent-bg)', color: 'var(--accent)' }}>
+          {danger ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+              <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+            </svg>
+          ) : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.3 2.6L21 8"/><path d="M21 3v5h-5"/>
+              <path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-6.3-2.6L3 16"/><path d="M3 21v-5h5"/>
+            </svg>
+          )}
+        </div>
+        <h3>{title}</h3>
+        <p>{message}</p>
+        <div className="wiki-confirm-acts">
+          <button className="wiki-confirm-cancel" onClick={onCancel}>Cancel</button>
+          <button className={danger ? 'wiki-confirm-danger' : 'wiki-confirm-danger'} style={danger ? {} : { background: 'var(--accent)', borderColor: 'var(--accent)' }} onClick={onConfirm}>{confirmLabel}</button>
+        </div>
       </div>
     </div>
   );
@@ -234,14 +490,16 @@ function IconPicker({ current, onChange, onClose }) {
   return (
     <>
       <div className="wiki-ctx-backdrop" onClick={onClose} />
-      <div className="wiki-icon-picker">
-        {ICONS.map(ic => (
+      <div className="wiki-icon-picker" style={{ width: 240, gap: 6 }}>
+        {WIKI_ICON_OPTIONS.map(opt => (
           <button
-            key={ic}
-            className={`wiki-icon-opt${current === ic ? ' selected' : ''}`}
-            onClick={() => { onChange(ic); onClose(); }}
+            key={opt.key}
+            className={`wiki-icon-opt${current === opt.key ? ' selected' : ''}`}
+            title={opt.label}
+            onClick={() => { onChange(opt.key); onClose(); }}
+            style={{ width: 36, height: 36, flexDirection: 'column', gap: 2 }}
           >
-            {ic}
+            <WikiPageIcon icon={opt.key} size={18} />
           </button>
         ))}
       </div>
@@ -274,6 +532,7 @@ export default function WikiPage({
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [isFav, setIsFav] = useState(false);
   const [backlinks, setBacklinks] = useState([]);
+  const [confirmModal, setConfirmModal] = useState(null);
 
   const saveTimer = useRef(null);
   const versionTimer = useRef(null);
@@ -405,23 +664,31 @@ export default function WikiPage({
     if (data) { setPage(data); onPageUpdated?.(data); }
   };
 
-  const restoreVersion = async (version) => {
-    if (!confirm('Restore this version? Current content will become a new version.')) return;
-    await saveVersion(title, content);
-    const { data } = await supabase.from('wiki_pages').update({
-      content: version.content,
-      content_text: version.content_text,
-      title: version.title,
-      updated_by: currentUserId,
-      updated_at: new Date().toISOString(),
-    }).eq('id', page.id).select().single();
-    if (data) {
-      setPage(data);
-      setTitle(data.title);
-      setContent(data.content);
-      onPageUpdated?.(data);
-      setShowHistory(false);
-    }
+  const restoreVersion = (version) => {
+    setConfirmModal({
+      title: 'Restore this version?',
+      message: 'Current content will be saved as a new version before restoring.',
+      confirmLabel: 'Restore',
+      danger: false,
+      onConfirm: async () => {
+        setConfirmModal(null);
+        await saveVersion(title, content);
+        const { data } = await supabase.from('wiki_pages').update({
+          content: version.content,
+          content_text: version.content_text,
+          title: version.title,
+          updated_by: currentUserId,
+          updated_at: new Date().toISOString(),
+        }).eq('id', page.id).select().single();
+        if (data) {
+          setPage(data);
+          setTitle(data.title);
+          setContent(data.content);
+          onPageUpdated?.(data);
+          setShowHistory(false);
+        }
+      },
+    });
   };
 
   const author = allMembers?.find(m => m.user_id === page?.created_by);
@@ -436,6 +703,7 @@ export default function WikiPage({
   if (!page) return null;
 
   return (
+    <>
     <div className="wiki-page-wrap">
       {/* ── Toolbar ── */}
       <div className="wiki-page-toolbar">
@@ -445,12 +713,18 @@ export default function WikiPage({
           {breadcrumb.map(p => (
             <span key={p.id} className="wiki-bc-seg">
               <span className="wiki-bc-sep">/</span>
-              <span className="wiki-bc-btn">{p.icon} {p.title || 'Untitled'}</span>
+              <span className="wiki-bc-btn" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                <WikiPageIcon icon={p.icon} size={12} />
+                {p.title || 'Untitled'}
+              </span>
             </span>
           ))}
           <span className="wiki-bc-seg">
             <span className="wiki-bc-sep">/</span>
-            <span className="wiki-bc-current">{page.icon} {page.title || 'Untitled'}</span>
+            <span className="wiki-bc-current" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <WikiPageIcon icon={page.icon} size={12} />
+              {page.title || 'Untitled'}
+            </span>
           </span>
         </div>
 
@@ -532,7 +806,7 @@ export default function WikiPage({
                 onClick={() => setShowIconPicker(v => !v)}
                 title="Change icon"
               >
-                {page.icon || '📄'}
+                <WikiPageIcon icon={page.icon || 'doc'} size={40} />
               </button>
               {showIconPicker && (
                 <IconPicker
@@ -546,6 +820,7 @@ export default function WikiPage({
             <input
               className="wiki-page-title-input"
               placeholder="Untitled"
+              dir="ltr"
               value={title}
               onChange={e => handleTitleChange(e.target.value)}
             />
@@ -613,5 +888,17 @@ export default function WikiPage({
         )}
       </div>
     </div>
+
+    {confirmModal && (
+      <ConfirmModal
+        title={confirmModal.title}
+        message={confirmModal.message}
+        confirmLabel={confirmModal.confirmLabel}
+        danger={confirmModal.danger !== false}
+        onConfirm={confirmModal.onConfirm}
+        onCancel={() => setConfirmModal(null)}
+      />
+    )}
+    </>
   );
 }

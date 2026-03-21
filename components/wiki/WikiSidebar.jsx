@@ -6,9 +6,10 @@ import {
   IconBook, IconPlus2, IconChevronRight, IconChevronDown2,
   IconStar, IconStarFilled, IconArchive, IconMoreHoriz, IconEye,
 } from '@/components/icons';
+import WikiPageIcon from './WikiPageIcon';
 
 /* ─── Single page row (recursive) ─── */
-function PageNode({ page, allPages, activePageId, onSelect, depth = 0, favorites, onToggleFav, onArchive, onNewChild }) {
+function PageNode({ page, allPages, activePageId, onSelect, depth = 0, favorites, onToggleFav, onArchive, onDelete, onNewChild }) {
   const children = allPages.filter(p => p.parent_id === page.id && !p.is_archived);
   const isActive = activePageId === page.id;
   const isFav = favorites.has(page.id);
@@ -35,7 +36,7 @@ function PageNode({ page, allPages, activePageId, onSelect, depth = 0, favorites
 
         {/* Icon + title */}
         <button className="wiki-nav-label" onClick={() => onSelect(page)}>
-          <span className="wiki-nav-icon">{page.icon || '📄'}</span>
+          <span className="wiki-nav-icon"><WikiPageIcon icon={page.icon} size={14} /></span>
           <span className="wiki-nav-title">{page.title || 'Untitled'}</span>
         </button>
 
@@ -69,6 +70,11 @@ function PageNode({ page, allPages, activePageId, onSelect, depth = 0, favorites
               <button onClick={() => { onArchive(page); setShowMenu(false); }}>
                 <IconArchive size={11} /> Archive page
               </button>
+              <button className="danger" onClick={() => { setShowMenu(false); onDelete(page); }}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                </svg> Delete permanently
+              </button>
             </div>
           </>
         )}
@@ -85,6 +91,7 @@ function PageNode({ page, allPages, activePageId, onSelect, depth = 0, favorites
           favorites={favorites}
           onToggleFav={onToggleFav}
           onArchive={onArchive}
+          onDelete={onDelete}
           onNewChild={onNewChild}
         />
       ))}
@@ -99,10 +106,10 @@ export default function WikiSidebar({
   onSelectPage,
   onNewPage,
   onArchivePage,
+  onDeletePage,
   userId,
   workspaceId,
   onGoHome,
-  activeTab,
 }) {
   const [favorites, setFavorites] = useState(new Set());
   const [recentIds, setRecentIds] = useState([]);
@@ -179,7 +186,7 @@ export default function WikiSidebar({
               className={`wiki-nav-fav-row${activePageId === p.id ? ' active' : ''}`}
               onClick={() => onSelectPage(p)}
             >
-              <span>{p.icon || '📄'}</span>
+              <WikiPageIcon icon={p.icon} size={13} />
               <span className="wiki-nav-title">{p.title || 'Untitled'}</span>
             </button>
           ))}
@@ -198,7 +205,7 @@ export default function WikiSidebar({
               className={`wiki-nav-fav-row${activePageId === p.id ? ' active' : ''}`}
               onClick={() => onSelectPage(p)}
             >
-              <span>{p.icon || '📄'}</span>
+              <WikiPageIcon icon={p.icon} size={13} />
               <span className="wiki-nav-title">{p.title || 'Untitled'}</span>
             </button>
           ))}
@@ -221,6 +228,7 @@ export default function WikiSidebar({
             favorites={favorites}
             onToggleFav={toggleFav}
             onArchive={onArchivePage}
+            onDelete={onDeletePage}
             onNewChild={onNewPage}
           />
         ))}

@@ -106,7 +106,19 @@ export default function AppShell() {
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs]   = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
   const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki'
+
+  // Auto-collapse main sidebar for views that have their own secondary sidebar
+  const DUAL_SIDEBAR_VIEWS = ['chat', 'files', 'wiki'];
+  const handleSetView = (newView) => {
+    setView(newView);
+    if (DUAL_SIDEBAR_VIEWS.includes(newView)) {
+      setMainSidebarCollapsed(true);
+    } else {
+      setMainSidebarCollapsed(false);
+    }
+  };
 
   // ── Chat state
   const [chatChannels,      setChatChannels]      = useState([]);
@@ -822,14 +834,15 @@ export default function AppShell() {
         member={member}
         user={user}
         activeTeam={activeTeam}
-        setActiveTeam={(t) => { setActiveTeam(t); setView('board'); setSidebarOpen(false); }}
+        setActiveTeam={(t) => { setActiveTeam(t); handleSetView('board'); setSidebarOpen(false); }}
         setShowManage={setShowManage}
         setShowCustomize={setShowCustomize}
         setShowAddWs={setShowAddWs}
         isOpen={sidebarOpen}
+        isCollapsed={mainSidebarCollapsed}
         onClose={() => setSidebarOpen(false)}
         view={view}
-        setView={setView}
+        setView={handleSetView}
         chatUnread={chatUnread}
       />
 
@@ -839,6 +852,16 @@ export default function AppShell() {
           <button className="hamburger" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
             <Menu />
           </button>
+          {/* Desktop sidebar toggle — shown only when main sidebar is collapsed */}
+          {mainSidebarCollapsed && (
+            <button
+              className="desk-sidebar-toggle"
+              onClick={() => setMainSidebarCollapsed(false)}
+              title="Show navigation"
+            >
+              <Menu size={16} />
+            </button>
+          )}
           <span className="topbar-title">
             {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : 'Board'}
           </span>

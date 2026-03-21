@@ -14,6 +14,28 @@ function uid() {
   return (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36));
 }
 
+/* ─── In-app confirm modal (replaces browser confirm()) ─── */
+function ConfirmModal({ title, message, confirmLabel = 'Delete', onConfirm, onCancel }) {
+  return (
+    <div className="wiki-confirm-overlay" onClick={e => e.target === e.currentTarget && onCancel()}>
+      <div className="wiki-confirm-box">
+        <div className="wiki-confirm-box-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+          </svg>
+        </div>
+        <h3>{title}</h3>
+        <p>{message}</p>
+        <div className="wiki-confirm-acts">
+          <button className="wiki-confirm-cancel" onClick={onCancel}>Cancel</button>
+          <button className="wiki-confirm-danger" onClick={onConfirm}>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function WikiView({ workspace, user, member, allMembers, tickets }) {
   const [pages, setPages] = useState([]);
   const [activePage, setActivePage] = useState(null); // null = home
@@ -21,6 +43,7 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
   const [showTemplates, setShowTemplates] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [pendingParentId, setPendingParentId] = useState(null);
+  const [confirmModal, setConfirmModal] = useState(null); // { title, message, onConfirm }
 
   const wsId = workspace?.id;
 
@@ -68,7 +91,7 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
       workspace_id: wsId,
       parent_id: parentId || null,
       title: template ? template.name : 'Untitled',
-      icon: template?.icon || '📄',
+      icon: template?.pageIcon || 'doc',
       content: { blocks },
       content_text: blocks.map(b => b.html?.replace(/<[^>]*>/g, '') || '').join(' '),
       created_by: user.id,
@@ -104,6 +127,21 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
     await supabase.from('wiki_pages').update({ is_archived: true }).eq('id', page.id);
     setPages(prev => prev.map(p => p.id === page.id ? { ...p, is_archived: true } : p));
     if (activePage?.id === page.id) setActivePage(null);
+  };
+
+  /* ── Delete page permanently ── */
+  const deletePage = (page) => {
+    setConfirmModal({
+      title: 'Delete page permanently?',
+      message: `"${page.title || 'Untitled'}" will be removed forever. This cannot be undone.`,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setConfirmModal(null);
+        await supabase.from('wiki_pages').delete().eq('id', page.id);
+        setPages(prev => prev.filter(p => p.id !== page.id));
+        if (activePage?.id === page.id) setActivePage(null);
+      },
+    });
   };
 
   /* ── Update page in list (from WikiPage saves) ── */
@@ -143,6 +181,7 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
         onSelectPage={selectPage}
         onNewPage={handleNewPage}
         onArchivePage={archivePage}
+        onDeletePage={deletePage}
         userId={user?.id}
         workspaceId={wsId}
         onGoHome={() => setActivePage(null)}
@@ -150,20 +189,20 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
 
       {/* Main content */}
       <div className="wiki-main">
-        {/* Search bar in topbar */}
+        {/* Search icon — minimal, top-right */}
         <div className="wiki-topbar">
           <button
             className="wiki-search-btn"
             onClick={() => setShowSearch(true)}
+            title="Search pages (⌘K)"
           >
-            <SearchI />
-            <span>Search pages…</span>
-            <kbd>⌘K</kbd>
+            <SearchI size={16} />
           </button>
         </div>
 
         {activePage ? (
           <WikiPage
+            key={activePage?.id}
             page={activePage}
             allPages={pages}
             workspace={workspace}
@@ -201,6 +240,16 @@ export default function WikiView({ workspace, user, member, allMembers, tickets 
           pages={pages}
           onSelectPage={(page) => { selectPage(page); setShowSearch(false); }}
           onClose={() => setShowSearch(false)}
+        />
+      )}
+
+      {confirmModal && (
+        <ConfirmModal
+          title={confirmModal.title}
+          message={confirmModal.message}
+          confirmLabel={confirmModal.confirmLabel}
+          onConfirm={confirmModal.onConfirm}
+          onCancel={() => setConfirmModal(null)}
         />
       )}
     </div>
