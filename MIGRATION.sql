@@ -535,6 +535,26 @@ CREATE TABLE IF NOT EXISTS wiki_links (
 );
 CREATE INDEX IF NOT EXISTS idx_wiki_links_page ON wiki_links(page_id);
 
+-- ── Fix wiki_links column types if table was created with wrong types ──
+-- entity_id must be TEXT (stores UUIDs, URLs, file paths — not a UUID FK)
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'wiki_links'
+      AND column_name = 'entity_id'
+      AND data_type != 'text'
+  ) THEN
+    ALTER TABLE wiki_links ALTER COLUMN entity_id TYPE text USING entity_id::text;
+  END IF;
+END $$;
+
+-- metadata column may be missing if table was created from an old script
+ALTER TABLE wiki_links ADD COLUMN IF NOT EXISTS metadata jsonb;
+
+-- Reload PostgREST schema cache so new columns are immediately visible
+NOTIFY pgrst, 'reload schema';
+
 -- ── RLS for wiki tables ──
 ALTER TABLE wiki_pages     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wiki_versions  ENABLE ROW LEVEL SECURITY;
