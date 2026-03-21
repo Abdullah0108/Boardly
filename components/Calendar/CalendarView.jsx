@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { fmtD } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import EventModal from './EventModal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { Plus, IconChevLeft, IconChevRight, IconCalendar, IconRepeat } from '@/components/icons';
 import { useGoogleCalendar } from './useGoogleCalendar';
 
@@ -637,6 +638,7 @@ function GoogleCalendarPanel({ gcal }) {
     connected, googleEmail, syncing, syncError,
     lastSynced, statusLoading, sync, connect, disconnect,
   } = gcal;
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const fmtTime = (d) => d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 
@@ -653,6 +655,7 @@ function GoogleCalendarPanel({ gcal }) {
   }
 
   return (
+    <>
     <div className="gcal-panel">
       <div className="gcal-panel-title">
         <GoogleIcon />
@@ -662,12 +665,15 @@ function GoogleCalendarPanel({ gcal }) {
       {!connected ? (
         <>
           <p className="gcal-desc">
-            Connect to see your Google Calendar events alongside your workspace events.
+            Sign in with Google to sync your Google Calendar events here automatically.
           </p>
           <button className="gcal-connect-btn" onClick={connect}>
             <GoogleIcon size={14} />
             Sign in with Google
           </button>
+          <p style={{ fontSize: 10, color: 'var(--text3)', marginTop: 6, lineHeight: 1.4 }}>
+            Already signed in with Google? Re-sign in above to grant Calendar access.
+          </p>
         </>
       ) : (
         <>
@@ -698,9 +704,7 @@ function GoogleCalendarPanel({ gcal }) {
             </button>
             <button
               className="gcal-disconnect-btn"
-              onClick={() => {
-                if (window.confirm('Disconnect Google Calendar?')) disconnect();
-              }}
+              onClick={() => setConfirmDisconnect(true)}
             >
               Disconnect
             </button>
@@ -708,6 +712,18 @@ function GoogleCalendarPanel({ gcal }) {
         </>
       )}
     </div>
+
+    {confirmDisconnect && (
+      <ConfirmModal
+        title="Disconnect Google Calendar?"
+        message="Your Google events will no longer appear in Bordly. You can reconnect at any time."
+        confirmLabel="Disconnect"
+        danger
+        onConfirm={disconnect}
+        onCancel={() => setConfirmDisconnect(false)}
+      />
+    )}
+    </>
   );
 }
 
@@ -743,9 +759,6 @@ export default function CalendarView({
   const [editEvent,    setEditEvent]    = useState(null);   // null = new
   const [newEventSeed, setNewEventSeed] = useState(null);   // {date, event_type, ...}
 
-  // ── Google Calendar integration
-  const gcal = useGoogleCalendar(userId, workspaceId, rangeStart, rangeEnd);
-
   // Derived: compute range to fetch based on view
   const { rangeStart, rangeEnd } = useMemo(() => {
     if (view === 'month') {
@@ -764,6 +777,9 @@ export default function CalendarView({
     d.setHours(0,0,0,0);
     return { rangeStart: d, rangeEnd: addDays(d, 1) };
   }, [view, currentDate]);
+
+  // ── Google Calendar integration (declared after rangeStart/rangeEnd)
+  const gcal = useGoogleCalendar(userId, workspaceId, rangeStart, rangeEnd);
 
   // Fetch calendar events from DB
   const fetchEvents = useCallback(async () => {
@@ -1078,8 +1094,10 @@ export default function CalendarView({
                   : [...prev, saved]
               );
             }
+            // Always refetch to guarantee calendar is in sync with DB
+            fetchEvents();
           }}
-          onDelete={(id) => setDbEvents((prev) => prev.filter((e) => e.id !== id))}
+          onDelete={(id) => { setDbEvents((prev) => prev.filter((e) => e.id !== id)); fetchEvents(); }}
         />
       )}
     </div>

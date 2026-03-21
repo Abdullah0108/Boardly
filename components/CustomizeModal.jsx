@@ -27,6 +27,7 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
 
   const [saving, setSaving]   = useState(false);
   const [saved,  setSaved]    = useState(false);
+  const [uploadErr, setUploadErr] = useState('');
 
   const validateImageFile = (file) => {
     if (!file.type.startsWith('image/')) return 'Only image files are allowed.';
@@ -38,7 +39,8 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
     const file = e.target.files?.[0];
     if (!file) return;
     const err = validateImageFile(file);
-    if (err) { alert(err); return; }
+    if (err) { setUploadErr(err); return; }
+    setUploadErr('');
     setLogoPreview(URL.createObjectURL(file));
     setLogo(file);
   };
@@ -47,7 +49,8 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
     const file = e.target.files?.[0];
     if (!file) return;
     const err = validateImageFile(file);
-    if (err) { alert(err); return; }
+    if (err) { setUploadErr(err); return; }
+    setUploadErr('');
     setProfilePreview(URL.createObjectURL(file));
     setProfilePic(file);
   };
@@ -284,6 +287,7 @@ export default function CustomizeModal({ workspace, member, isMemberFounder, onC
           )}
         </div>
 
+        {uploadErr && <div className="err-msg" style={{ margin: '0 0 10px' }}>{uploadErr}</div>}
         <div className="modal-ft">
           <button className="btn btn-primary" onClick={handleSave} disabled={saving || saved}>
             {saved ? '✓ Saved!' : saving ? 'Saving…' : 'Save Changes'}

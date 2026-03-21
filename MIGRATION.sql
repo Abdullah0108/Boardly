@@ -849,6 +849,50 @@ CREATE POLICY "gct_own_row" ON google_calendar_tokens
 NOTIFY pgrst, 'reload schema';
 
 -- ──────────────────────────────────────────────────────────────
+-- SECTION 26: FIX CALENDAR RLS INFINITE RECURSION
+-- Run this in Supabase SQL Editor if you get:
+--   "infinite recursion detected in policy for relation calendar_events"
+--
+-- Root cause:
+--   cal_attendees_read  (on calendar_events)  → queries calendar_attendees
+--   cal_att_creator     (on calendar_attendees) → queries calendar_events
+--   → circular dependency → PostgreSQL infinite recursion
+--
+-- Fix: use SECURITY DEFINER functions to break the cycle.
+-- ──────────────────────────────────────────────────────────────
+
+-- Helper: is auth.uid() an attendee of this event?
+-- SECURITY DEFINER runs as the function owner → bypasses RLS on calendar_attendees
+CREATE OR REPLACE FUNCTION is_event_attendee(evt_id uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM calendar_attendees
+    WHERE event_id = evt_id AND user_id = auth.uid()
+  )
+$$;
+
+-- Helper: did auth.uid() create this event?
+-- SECURITY DEFINER runs as the function owner → bypasses RLS on calendar_events
+CREATE OR REPLACE FUNCTION is_event_creator(evt_id uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM calendar_events
+    WHERE id = evt_id AND created_by = auth.uid()
+  )
+$$;
+
+-- Drop the two circular policies
+DROP POLICY IF EXISTS "cal_attendees_read" ON calendar_events;
+DROP POLICY IF EXISTS "cal_att_creator"    ON calendar_attendees;
+
+-- Recreate using SECURITY DEFINER helpers (no cross-table RLS references)
+CREATE POLICY "cal_attendees_read" ON calendar_events
+  FOR SELECT USING (is_event_attendee(id));
+
+CREATE POLICY "cal_att_creator" ON calendar_attendees
+  FOR ALL USING (is_event_creator(event_id));
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication

@@ -6,6 +6,7 @@ import { parseMentions } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import Lightbox from '@/components/Lightbox';
 import { IconReply, IconPin2, IconEdit2, Trash, IconSmile, IconTaskAdd } from '@/components/icons';
+import ConfirmModal from '@/components/ConfirmModal';
 
 const EMOJI_QUICK = ['👍','❤️','😂','🎉','🔥','✅'];
 
@@ -37,6 +38,7 @@ export default function MessageItem({
   const [editText, setEditText]   = useState(message.content);
   const [showEmojiBar, setShowEmojiBar] = useState(false);
   const [lightbox, setLightbox]   = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const editRef = useRef(null);
 
   useEffect(() => {
@@ -90,7 +92,6 @@ export default function MessageItem({
   };
 
   const softDelete = async () => {
-    if (!confirm('Delete this message?')) return;
     await supabase.from('chat_messages')
       .update({ is_deleted: true, content: '' })
       .eq('id', message.id);
@@ -155,7 +156,7 @@ export default function MessageItem({
             <IconTaskAdd size={13} />
           </button>
           {isOwn && (
-            <button className="toolbar-btn" title="Delete" style={{ color: 'var(--red)' }} onClick={softDelete}>
+            <button className="toolbar-btn" title="Delete" style={{ color: 'var(--red)' }} onClick={() => setConfirmDelete(true)}>
               <Trash />
             </button>
           )}
@@ -264,6 +265,16 @@ export default function MessageItem({
 
       {lightbox && (
         <Lightbox src={lightbox.url} alt={lightbox.name} onClose={() => setLightbox(null)} />
+      )}
+      {confirmDelete && (
+        <ConfirmModal
+          title="Delete message?"
+          message="This message will be removed for everyone."
+          confirmLabel="Delete"
+          danger
+          onConfirm={softDelete}
+          onCancel={() => setConfirmDelete(false)}
+        />
       )}
     </>
   );

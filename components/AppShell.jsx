@@ -249,9 +249,25 @@ export default function AppShell() {
       if (session?.user) loadUserContext(session.user);
       else setAuthLoading(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => {
-      if (session?.user) loadUserContext(session.user);
-      else {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user) {
+        // Auto-save Google Calendar tokens when user signs in with Google
+        if (event === 'SIGNED_IN' &&
+            session.provider_token &&
+            session.user.app_metadata?.provider === 'google') {
+          fetch('/api/calendar/google/save-token', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId:               session.user.id,
+              providerToken:        session.provider_token,
+              providerRefreshToken: session.provider_refresh_token ?? '',
+              googleEmail:          session.user.email ?? '',
+            }),
+          }).catch(() => {}); // non-fatal — calendar sync will gracefully degrade
+        }
+        loadUserContext(session.user);
+      } else {
         setUser(null);
         setMemberships([]);
         setActiveWsId(null);

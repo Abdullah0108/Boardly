@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { supabase } from '@/lib/supabase';
 
 // ─── Google event → unified shape ────────────────────────────────────────────
 
@@ -72,12 +73,31 @@ export function useGoogleCalendar(userId, workspaceId, rangeStart, rangeEnd) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+
     if (params.get('gcal') === 'connected') {
-      checkStatus();
+      // Save the provider_token from the current Supabase session, then check status
+      supabase.auth.getSession().then(async ({ data: { session } }) => {
+        if (session?.provider_token && session.user?.app_metadata?.provider === 'google') {
+          await fetch('/api/calendar/google/save-token', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId:               session.user.id,
+              providerToken:        session.provider_token,
+              providerRefreshToken: session.provider_refresh_token ?? '',
+              googleEmail:          session.user.email ?? '',
+              workspaceId,
+            }),
+          }).catch(() => {});
+        }
+        checkStatus();
+      });
+
       // Clean URL without reload
       const clean = window.location.pathname + (params.get('view') ? `?view=${params.get('view')}` : '');
       window.history.replaceState({}, '', clean);
     }
+
     if (params.get('gcal') === 'error') {
       setSyncError('Google Calendar connection failed. Please try again.');
       window.history.replaceState({}, '', window.location.pathname);
@@ -118,9 +138,11 @@ export function useGoogleCalendar(userId, workspaceId, rangeStart, rangeEnd) {
     sync(rangeStart, rangeEnd);
   }, [connected, rangeStart?.getTime(), rangeEnd?.getTime()]); // eslint-disable-line
 
-  // ── Connect (initiates OAuth redirect) ───────────────────────────────────
+  // ── Connect — opens Google OAuth ONLY for calendar tokens (no session change)
   const connect = useCallback(() => {
     if (!userId || !workspaceId) return;
+    // Uses the custom route which fetches calendar tokens without replacing the
+    // current Supabase session. The callback saves tokens to google_calendar_tokens.
     window.location.href = `/api/calendar/google/auth?userId=${userId}&workspaceId=${workspaceId}`;
   }, [userId, workspaceId]);
 

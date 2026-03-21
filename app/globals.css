@@ -80,6 +80,23 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px; }
 
 /* ── AUTH ── */
+/* ── SHARED CONFIRM MODAL ── */
+.cm-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 20px; animation: fadeIn .12s ease; }
+.cm-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px 28px 22px; max-width: 380px; width: 100%; box-shadow: var(--sh-lg); text-align: center; animation: slideUp .15s ease; }
+.cm-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
+.cm-icon-danger { background: var(--red-bg, #fef2f2); color: var(--red, #ef4444); }
+.cm-icon-info   { background: var(--accent-bg); color: var(--accent); }
+.cm-title   { font-size: 16px; font-weight: 700; color: var(--text); margin: 0 0 8px; }
+.cm-message { font-size: 13px; color: var(--text3); margin: 0 0 22px; line-height: 1.55; }
+.cm-actions { display: flex; gap: 8px; justify-content: center; }
+.cm-actions button { flex: 1; max-width: 150px; padding: 9px 16px; border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: var(--sans); border: 1px solid transparent; transition: opacity .15s, background .15s; }
+.cm-cancel        { background: var(--surface2); border-color: var(--border); color: var(--text2); }
+.cm-cancel:hover  { background: var(--surface3); }
+.cm-confirm-danger       { background: var(--red, #ef4444); border-color: var(--red, #ef4444); color: #fff; }
+.cm-confirm-danger:hover { opacity: .88; }
+.cm-confirm-info         { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cm-confirm-info:hover   { opacity: .88; }
+
 .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); padding: 20px; }
 .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 36px; width: 100%; max-width: 420px; box-shadow: var(--sh-lg); }
 .auth-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
@@ -91,6 +108,11 @@ body {
 .auth-tab { flex: 1; padding: 7px; border: none; background: none; font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; border-radius: 7px; transition: all .12s; }
 .auth-tab.on { background: var(--surface); color: var(--text); box-shadow: var(--sh-sm); }
 .auth-invite-banner { background: var(--accent-bg); border: 1px solid var(--border2); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; font-size: 13px; color: var(--text); font-weight: 500; }
+.auth-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: var(--text3); font-size: 12px; }
+.auth-divider::before,.auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 10px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-family: var(--sans); font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; transition: background .12s, border-color .12s; }
+.btn-google:hover { background: var(--surface2); border-color: var(--border2); }
+.btn-google:disabled { opacity: .5; cursor: not-allowed; }
 
 /* ── FORM FIELDS ── */
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }

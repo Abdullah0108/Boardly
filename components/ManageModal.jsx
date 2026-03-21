@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import { X, Plus, Copy, Trash, UserPlus, IconKey, IconLinkAlt, Link } from '@/components/icons';
+import ConfirmModal from '@/components/ConfirmModal';
 
 export default function ManageModal({
   workspace,
@@ -33,6 +34,7 @@ export default function ManageModal({
 
   // Local optimistic copy — updates instantly so checkboxes are always correct
   const [localTmLinks, setLocalTmLinks] = useState(teamMemberLinks);
+  const [confirmState, setConfirmState] = useState(null); // { title, message, onConfirm }
   useEffect(() => { setLocalTmLinks(teamMemberLinks); }, [teamMemberLinks]);
 
   const showToast = (msg, err = false) => {
@@ -79,14 +81,20 @@ export default function ManageModal({
     setGeneratingLink(false);
   };
 
-  const deleteTeam = async (teamId) => {
-    if (!confirm('Delete this team? All members will be unassigned.')) return;
-    const { error } = await supabase.from('teams').delete().eq('id', teamId);
-    if (error) { showToast(`Failed to delete team: ${error.message}`, true); return; }
-    setLocalTmLinks((prev) => prev.filter((tm) => tm.team_id !== teamId));
-    showToast('Team deleted');
-    onTeamMembershipsChanged();
-    onTeamDeleted?.(teamId);
+  const deleteTeam = (teamId) => {
+    setConfirmState({
+      title: 'Delete team?',
+      message: 'All members will be unassigned. This cannot be undone.',
+      confirmLabel: 'Delete Team',
+      onConfirm: async () => {
+        const { error } = await supabase.from('teams').delete().eq('id', teamId);
+        if (error) { showToast(`Failed to delete team: ${error.message}`, true); return; }
+        setLocalTmLinks((prev) => prev.filter((tm) => tm.team_id !== teamId));
+        showToast('Team deleted');
+        onTeamMembershipsChanged();
+        onTeamDeleted?.(teamId);
+      },
+    });
   };
 
   /* ── Team assignment — uses localTmLinks for instant optimistic UI ── */
@@ -128,13 +136,19 @@ export default function ManageModal({
     setSavingAssign(null);
   };
 
-  const deleteWorkspace = async () => {
-    if (!confirm(`Permanently delete "${workspace.name}"? This cannot be undone — all teams, tickets, tasks and journal entries will be lost.`)) return;
-    setDeletingWs(true);
-    await supabase.from('workspaces').delete().eq('id', workspace.id);
-    setDeletingWs(false);
-    onWorkspaceDeleted?.(workspace.id);
-    onClose();
+  const deleteWorkspace = () => {
+    setConfirmState({
+      title: `Delete "${workspace.name}"?`,
+      message: 'All teams, tickets, tasks and journal entries will be permanently lost. This cannot be undone.',
+      confirmLabel: 'Delete Workspace',
+      onConfirm: async () => {
+        setDeletingWs(true);
+        await supabase.from('workspaces').delete().eq('id', workspace.id);
+        setDeletingWs(false);
+        onWorkspaceDeleted?.(workspace.id);
+        onClose();
+      },
+    });
   };
 
   const updatePermissionLevel = async (mem, level) => {
@@ -160,6 +174,7 @@ export default function ManageModal({
   };
 
   return (
+    <>
     <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="manage-modal">
         <div className="modal-hd">
@@ -455,5 +470,16 @@ export default function ManageModal({
         )}
       </div>
     </div>
+    {confirmState && (
+      <ConfirmModal
+        title={confirmState.title}
+        message={confirmState.message}
+        confirmLabel={confirmState.confirmLabel}
+        danger
+        onConfirm={confirmState.onConfirm}
+        onCancel={() => setConfirmState(null)}
+      />
+    )}
+    </>
   );
 }

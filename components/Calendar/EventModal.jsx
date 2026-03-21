@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import Avatar from '@/components/Avatar';
 import CustomSelect from '@/components/CustomSelect';
+import ConfirmModal from '@/components/ConfirmModal';
 import {
   X, Trash, Check,
   IconMapPin, IconRepeat, IconCalendar,
@@ -104,6 +105,7 @@ export default function EventModal({
   const [syncToGoogle,  setSyncToGoogle]  = useState(false);
   const [gcalConnected, setGcalConnected] = useState(false);
   const [syncingGoogle, setSyncingGoogle] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const titleRef = useRef(null);
 
@@ -282,7 +284,6 @@ export default function EventModal({
 
   // ── Delete
   const handleDelete = async () => {
-    if (!window.confirm('Delete this event?')) return;
     setDeleting(true);
     await supabase.from('calendar_events').delete().eq('id', event.id);
     setDeleting(false);
@@ -293,6 +294,7 @@ export default function EventModal({
   const resolvedColor = color || '#3b82f6';
 
   return (
+    <>
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal ev-modal" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
@@ -563,7 +565,7 @@ export default function EventModal({
           {!isNew && (
             <button
               className="btn btn-ghost"
-              onClick={handleDelete}
+              onClick={() => setConfirmDelete(true)}
               disabled={deleting}
               style={{ color: 'var(--red)', marginRight: 'auto' }}
             >
@@ -577,5 +579,17 @@ export default function EventModal({
         </div>
       </div>
     </div>
+
+    {confirmDelete && (
+      <ConfirmModal
+        title="Delete event?"
+        message="This event will be permanently deleted and cannot be recovered."
+        confirmLabel="Delete"
+        danger
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
+    )}
+    </>
   );
 }
