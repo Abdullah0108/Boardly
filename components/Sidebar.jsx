@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -143,6 +143,12 @@ export default function Sidebar({
               flexShrink: 0,
             }} />
           )}
+        </button>
+        <button
+          className={`nav-btn${view === 'dashboard' ? ' active' : ''}`}
+          onClick={() => { setView('dashboard'); onClose(); }}
+        >
+          <IconDashboard size={14} /> Dashboard
         </button>
       </nav>
 

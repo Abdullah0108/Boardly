@@ -18,6 +18,7 @@ import ChatView          from '@/components/chat/ChatView';
 import FilesView         from '@/components/files/FilesView';
 import WikiView          from '@/components/wiki/WikiView';
 import TimeTrackerView  from '@/components/TimeTracker/TimeTrackerView';
+import DashboardView    from '@/components/Dashboard/DashboardView';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
 import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
@@ -110,7 +111,7 @@ export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
-  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki' | 'time'
+  const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki' | 'time' | 'dashboard'
 
   // ── Time tracking state
   const [activeTimer,   setActiveTimer]   = useState(null);  // running time_entry or null
@@ -983,7 +984,7 @@ export default function AppShell() {
             </button>
           )}
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -1063,7 +1064,17 @@ export default function AppShell() {
         )}
 
         {/* ── Main content ── */}
-        {view === 'time' ? (
+        {view === 'dashboard' ? (
+          <DashboardView
+            workspaceId={activeWsId}
+            userId={user?.id}
+            member={member}
+            allMembers={allMembers}
+            allTeams={allTeams}
+            teamMemberLinks={teamMemberLinks}
+            timeEntries={timeEntries}
+          />
+        ) : view === 'time' ? (
           <TimeTrackerView
             workspaceId={activeWsId}
             userId={user?.id}
