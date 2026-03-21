@@ -19,7 +19,7 @@ const PRIORITY_OPTS = [
 
 const STATUS_OPTS = COLS.map((c) => ({ value: c.id, label: c.label, color: c.color }));
 
-export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, teamMembers, currentUser, currentMember, onNotify, activeTimer, onTimerStart, onTimerStop, workspaceId }) {
+export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, teamMembers, currentUser, currentMember, onNotify, activeTimer, onTimerStart, onTimerStop, workspaceId, canEdit = true, canDelete = true }) {
   // Strip any embedded ![screenshot](url) markdown from the description and move
   // those images into attachments so the textarea never shows raw markdown links.
   const initDescription = ticket ? stripImageMarkdown(ticket.description || '') : '';
@@ -328,14 +328,19 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
         </div>
 
         <div className="modal-ft">
-          <button className="btn btn-blue" onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving…' : isNew ? <><Plus /> Create Ticket</> : <><Check /> Save Changes</>}
-          </button>
-          {form.status !== 'done' && !isNew && (
+          {canEdit && (
+            <button className="btn btn-blue" onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving…' : isNew ? <><Plus /> Create Ticket</> : <><Check /> Save Changes</>}
+            </button>
+          )}
+          {!canEdit && (
+            <span style={{ fontSize: 11, color: 'var(--text3)', padding: '0 4px' }}>View only — you don't have edit access.</span>
+          )}
+          {form.status !== 'done' && !isNew && canEdit && (
             <button className="btn btn-success" onClick={() => submitC(true)}><Check /> Mark Complete</button>
           )}
           <div className="spacer" />
-          {!isNew && (
+          {!isNew && canDelete && (
             <button className="btn btn-danger" onClick={() => { onDelete(form.id); onClose(); }}>
               <Trash /> Delete
             </button>

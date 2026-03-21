@@ -174,7 +174,9 @@ function TeamTimesheet({ workspaceId, allMembers, tickets, member }) {
   const [dateTo,    setDateTo]    = useState(() => new Date().toISOString().slice(0, 10));
   const [filterUid, setFilterUid] = useState('');
 
-  const isAdmin = member?.is_founder || member?.role === 'admin' || member?.role === 'manager';
+  const isAdmin = member?.is_founder
+    || member?.permission_level === 'manager'
+    || member?.role === 'admin' || member?.role === 'manager';
 
   const loadEntries = useCallback(async () => {
     setLoading(true);
@@ -554,6 +556,206 @@ function PersonalTimesheet({ entries, setEntries, loading, tickets, workspaceId,
   );
 }
 
+// ─── Billing Panel ───────────────────────────────────────────────────────────
+
+function BillingPanel({ workspaceId, allMembers, tickets, member }) {
+  const [entries,   setEntries]   = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [paying,    setPaying]    = useState(null);
+  const [showPaid,  setShowPaid]  = useState(false);
+  const [dateFrom,  setDateFrom]  = useState('');
+  const [dateTo,    setDateTo]    = useState('');
+  const [filterUid, setFilterUid] = useState('');
+
+  const isAdmin = member?.is_founder
+    || member?.permission_level === 'manager';
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    let q = supabase
+      .from('time_entries')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .eq('is_billable', true)
+      .eq('is_running', false)
+      .order('date', { ascending: false });
+    if (!showPaid) q = q.eq('is_paid', false);
+    if (dateFrom)  q = q.gte('date', dateFrom);
+    if (dateTo)    q = q.lte('date', dateTo);
+    if (filterUid) q = q.eq('user_id', filterUid);
+    const { data } = await q;
+    setEntries(data || []);
+    setLoading(false);
+  }, [workspaceId, showPaid, dateFrom, dateTo, filterUid]);
+
+  useEffect(() => { if (isAdmin) load(); }, [load, isAdmin]);
+
+  const markPaid = async (entry) => {
+    setPaying(entry.id);
+    const now = new Date().toISOString();
+    const { data } = await supabase
+      .from('time_entries')
+      .update({ is_paid: true, paid_at: now, paid_by: member?.user_id ?? null })
+      .eq('id', entry.id)
+      .select()
+      .single();
+    if (data) setEntries(prev => showPaid
+      ? prev.map(e => e.id === data.id ? data : e)
+      : prev.filter(e => e.id !== data.id)
+    );
+    setPaying(null);
+  };
+
+  const markUnpaid = async (entry) => {
+    setPaying(entry.id);
+    const { data } = await supabase
+      .from('time_entries')
+      .update({ is_paid: false, paid_at: null, paid_by: null })
+      .eq('id', entry.id)
+      .select()
+      .single();
+    if (data) setEntries(prev => prev.map(e => e.id === data.id ? data : e));
+    setPaying(null);
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="tt-empty">
+        <div className="tt-empty-icon"><IconBillable size={40} /></div>
+        <div className="tt-empty-text">Billing</div>
+        <div className="tt-empty-sub">Only managers and founders can view billing data.</div>
+      </div>
+    );
+  }
+
+  // Totals
+  const totalAmount = entries.reduce((s, e) => {
+    const hrs = (e.duration_minutes || 0) / 60;
+    return s + (e.hourly_rate ? hrs * e.hourly_rate : 0);
+  }, 0);
+  const totalHours = entries.reduce((s, e) => s + (e.duration_minutes || 0), 0) / 60;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+      {/* Filters */}
+      <div className="tt-topbar" style={{ borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 6 }}>
+        <select className="tt-filter-select" value={filterUid} onChange={e => setFilterUid(e.target.value)}>
+          <option value="">All members</option>
+          {allMembers.map(m => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
+        </select>
+        <input type="date" className="tt-filter-input" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
+        <span style={{ fontSize: 12, color: 'var(--text3)' }}>to</span>
+        <input type="date" className="tt-filter-input" value={dateTo} onChange={e => setDateTo(e.target.value)} />
+        <label className="bill-toggle-label">
+          <input type="checkbox" checked={showPaid} onChange={e => setShowPaid(e.target.checked)} />
+          Show paid
+        </label>
+        <button className="tt-add-btn" onClick={load} style={{ background: 'var(--surface2)', color: 'var(--text)', border: '1px solid var(--border)' }}>
+          Refresh
+        </button>
+      </div>
+
+      {/* Summary bar */}
+      {!loading && entries.length > 0 && (
+        <div className="bill-summary-bar">
+          <div className="bill-summary-item">
+            <span className="bill-summary-label">Entries</span>
+            <span className="bill-summary-val">{entries.length}</span>
+          </div>
+          <div className="bill-summary-item">
+            <span className="bill-summary-label">Hours</span>
+            <span className="bill-summary-val">{totalHours.toFixed(1)}h</span>
+          </div>
+          <div className="bill-summary-item">
+            <span className="bill-summary-label">Total Amount</span>
+            <span className="bill-summary-val bill-amount">${totalAmount.toFixed(2)}</span>
+          </div>
+          <div className="bill-summary-item">
+            <span className="bill-summary-label">Without rate</span>
+            <span className="bill-summary-val">{entries.filter(e => !e.hourly_rate).length} entries</span>
+          </div>
+        </div>
+      )}
+
+      <div style={{ flex: 1, overflow: 'auto', padding: '0 20px 20px' }}>
+        {loading ? (
+          <div className="tt-empty"><div style={{ color: 'var(--text3)', fontSize: 13 }}>Loading…</div></div>
+        ) : entries.length === 0 ? (
+          <div className="tt-empty" style={{ marginTop: 40 }}>
+            <div className="tt-empty-icon"><IconBillable size={40} /></div>
+            <div className="tt-empty-text">{showPaid ? 'No billable entries found.' : 'No unpaid billable entries.'}</div>
+            <div className="tt-empty-sub">Billable time entries with rates will appear here.</div>
+          </div>
+        ) : (
+          <table className="bill-table">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Description</th>
+                <th>Date</th>
+                <th>Hours</th>
+                <th>Rate</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map(e => {
+                const m = allMembers.find(m => m.user_id === e.user_id);
+                const hrs = (e.duration_minutes || 0) / 60;
+                const amount = e.hourly_rate ? hrs * e.hourly_rate : null;
+                return (
+                  <tr key={e.id} className={e.is_paid ? 'bill-row-paid' : ''}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Avatar
+                          name={m?.full_name || '?'}
+                          color={m?.settings?.avatarColor || '#94a3b8'}
+                          src={m?.settings?.avatar || null}
+                          size={22}
+                        />
+                        <span style={{ fontSize: 12, fontWeight: 500 }}>{m?.full_name || 'Unknown'}</span>
+                      </div>
+                    </td>
+                    <td style={{ fontSize: 12, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {e.description || <em style={{ color: 'var(--text3)' }}>No description</em>}
+                    </td>
+                    <td style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--text3)', whiteSpace: 'nowrap' }}>{fmtD(e.date)}</td>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>{hrs.toFixed(2)}h</td>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--text2)' }}>
+                      {e.hourly_rate ? `$${e.hourly_rate}/hr` : <span style={{ color: 'var(--text3)' }}>—</span>}
+                    </td>
+                    <td style={{ fontFamily: 'var(--mono)', fontSize: 13, fontWeight: 700, color: amount ? '#16a34a' : 'var(--text3)' }}>
+                      {amount != null ? `$${amount.toFixed(2)}` : '—'}
+                    </td>
+                    <td>
+                      {e.is_paid
+                        ? <span className="bill-badge paid">Paid</span>
+                        : <span className="bill-badge unpaid">Unpaid</span>
+                      }
+                    </td>
+                    <td>
+                      <button
+                        className={`bill-action-btn${e.is_paid ? ' unmark' : ' pay'}`}
+                        disabled={paying === e.id}
+                        onClick={() => e.is_paid ? markUnpaid(e) : markPaid(e)}
+                        title={e.is_paid ? 'Mark as unpaid' : 'Mark as paid'}
+                      >
+                        {paying === e.id ? '…' : e.is_paid ? 'Unmark' : 'Mark Paid'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Root Export ──────────────────────────────────────────────────────────────
 
 /**
@@ -576,7 +778,8 @@ export default function TimeTrackerView({
   setTimeEntries,
   timeLoading,
 }) {
-  const [tab, setTab] = useState('personal'); // 'personal' | 'analytics' | 'team'
+  const [tab, setTab] = useState('personal'); // 'personal' | 'analytics' | 'team' | 'billing'
+  const isAdmin = member?.is_founder || member?.permission_level === 'manager';
 
   return (
     <div className="tt-layout">
@@ -594,6 +797,11 @@ export default function TimeTrackerView({
             <button className={`tt-tab${tab === 'team' ? ' active' : ''}`} onClick={() => setTab('team')}>
               Team Report
             </button>
+            {isAdmin && (
+              <button className={`tt-tab${tab === 'billing' ? ' active' : ''}`} onClick={() => setTab('billing')}>
+                Billing
+              </button>
+            )}
           </div>
         </div>
 
@@ -619,6 +827,14 @@ export default function TimeTrackerView({
         )}
         {tab === 'team' && (
           <TeamTimesheet
+            workspaceId={workspaceId}
+            allMembers={allMembers}
+            tickets={tickets}
+            member={member}
+          />
+        )}
+        {tab === 'billing' && isAdmin && (
+          <BillingPanel
             workspaceId={workspaceId}
             allMembers={allMembers}
             tickets={tickets}

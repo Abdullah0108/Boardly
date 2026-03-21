@@ -686,6 +686,30 @@ BEGIN
 END $$;
 
 -- ──────────────────────────────────────────────────────────────
+-- SECTION 23: ROLES + BILLING
+-- Run this block in Supabase SQL Editor to enable:
+--   • permission_level roles per workspace member
+--   • hourly_rate + is_paid billing fields on time entries
+-- ──────────────────────────────────────────────────────────────
+
+-- Permission levels: 'owner' | 'manager' | 'employee' | 'viewer'
+-- 'owner' is implied by is_founder=true; this column governs non-founders.
+ALTER TABLE members ADD COLUMN IF NOT EXISTS permission_level text NOT NULL DEFAULT 'employee';
+
+-- Billing fields on time entries
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS hourly_rate  numeric(10,2);
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS is_paid      boolean NOT NULL DEFAULT false;
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS paid_at      timestamptz;
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS paid_by      uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+
+-- Founders (is_founder=true) always have owner-level access regardless of permission_level.
+-- Managers can read all time entries in the workspace (already covered by members_read_workspace_time).
+-- Mark-as-paid is controlled at the app layer (founders + managers).
+
+-- Reload schema cache so new columns are immediately visible
+NOTIFY pgrst, 'reload schema';
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication

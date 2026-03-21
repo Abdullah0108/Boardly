@@ -168,6 +168,12 @@ export default function AppShell() {
     )
   );
 
+  /* ── Permission helpers ── */
+  // owner = is_founder; manager = permission_level 'manager'; employee = default; viewer = read-only
+  const permLevel = member?.is_founder ? 'owner' : (member?.permission_level || 'employee');
+  const canEdit   = permLevel !== 'viewer';           // viewers cannot create/edit tickets
+  const canDelete = permLevel === 'owner' || permLevel === 'manager'; // only owner/manager can delete
+
   /* ── Effective COLS (respect workspace column-color customisation) ── */
   const effectiveCols = COLS.map((col) => ({
     ...col,
@@ -1035,9 +1041,11 @@ export default function AppShell() {
                   <span className="topbar-label" style={{ fontSize: 12, fontWeight: 600, marginLeft: 4 }}>Manage</span>
                 </button>
               )}
-              <button className="btn btn-primary" onClick={() => openNew()} disabled={!activeTeam}>
-                <Plus /><span className="topbar-label"> New Ticket</span><span className="topbar-label-hidden">+</span>
-              </button>
+              {canEdit && (
+                <button className="btn btn-primary" onClick={() => openNew()} disabled={!activeTeam}>
+                  <Plus /><span className="topbar-label"> New Ticket</span><span className="topbar-label-hidden">+</span>
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1173,6 +1181,8 @@ export default function AppShell() {
           onTimerStart={handleTimerStart}
           onTimerStop={handleTimerStop}
           workspaceId={activeWsId}
+          canEdit={canEdit}
+          canDelete={canDelete}
         />
       )}
 

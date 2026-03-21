@@ -2950,3 +2950,141 @@ html, body { height: 100%; }
   .dash-stat { min-width: 64px; padding: 6px 8px; }
   .dash-table th, .dash-table td { padding: 5px 4px; font-size: 11px; }
 }
+
+/* ══════════════════════════════════════════════════════
+   BILLING PANEL (Time Tracker)
+══════════════════════════════════════════════════════ */
+.bill-summary-bar {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+  flex-shrink: 0;
+}
+.bill-summary-item {
+  flex: 1;
+  padding: 10px 16px;
+  border-right: 1px solid var(--border);
+  text-align: center;
+}
+.bill-summary-item:last-child { border-right: none; }
+.bill-summary-label { display: block; font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; margin-bottom: 3px; }
+.bill-summary-val { font-size: 16px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+.bill-summary-val.bill-amount { color: #16a34a; }
+
+.bill-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 14px;
+}
+.bill-table th {
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--text3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.bill-table td {
+  padding: 8px 10px;
+  color: var(--text2);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.bill-table tr:last-child td { border-bottom: none; }
+.bill-table tr:hover td { background: var(--surface2); }
+.bill-row-paid td { opacity: .55; }
+
+.bill-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+.bill-badge.paid   { background: #16a34a22; color: #16a34a; }
+.bill-badge.unpaid { background: #b4530922; color: #b45309; }
+
+.bill-action-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid;
+  white-space: nowrap;
+  transition: all .12s;
+}
+.bill-action-btn.pay   { background: #16a34a15; border-color: #16a34a; color: #16a34a; }
+.bill-action-btn.pay:hover { background: #16a34a; color: #fff; }
+.bill-action-btn.unmark { background: var(--surface2); border-color: var(--border2); color: var(--text2); }
+.bill-action-btn.unmark:hover { border-color: #dc2626; color: #dc2626; }
+.bill-action-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.bill-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bill-toggle-label input { cursor: pointer; }
+
+/* ══════════════════════════════════════════════════════
+   HOURLY RATE FIELD (TimeEntryForm)
+══════════════════════════════════════════════════════ */
+.te-rate-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.te-rate-prefix { font-size: 13px; color: var(--text2); font-weight: 600; }
+.te-rate-suffix { font-size: 12px; color: var(--text3); }
+.te-rate-input  { flex: 1; max-width: 100px; }
+.te-rate-amount {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: #16a34a;
+  background: #16a34a18;
+  border-radius: 6px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════
+   ROLE BADGES + CHIPS (ManageModal)
+══════════════════════════════════════════════════════ */
+.badge-role        { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.badge-role-owner    { background: #7c3aed22; color: #7c3aed; }
+.badge-role-manager  { background: #3b82f622; color: #3b82f6; }
+.badge-role-employee { background: var(--surface2); color: var(--text3); border: 1px solid var(--border2); }
+.badge-role-viewer   { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+
+.role-chip {
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+  background: var(--surface);
+  cursor: pointer;
+  transition: all .12s;
+}
+.role-chip:hover { border-color: var(--accent); color: var(--accent); }
+.role-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.role-chip:disabled { opacity: .5; cursor: not-allowed; }

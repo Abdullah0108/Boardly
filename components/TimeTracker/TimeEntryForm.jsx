@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import CustomSelect from '@/components/CustomSelect';
 import { X, Check, Trash } from '@/components/icons';
@@ -30,6 +30,7 @@ export default function TimeEntryForm({ entry, workspaceId, userId, tickets = []
   const [hours,       setHours]       = useState(String(initHours));
   const [mins,        setMins]        = useState(String(initMins));
   const [isBillable,  setIsBillable]  = useState(entry?.is_billable ?? false);
+  const [hourlyRate,  setHourlyRate]  = useState(entry?.hourly_rate != null ? String(entry.hourly_rate) : '');
   const [notes,       setNotes]       = useState(entry?.notes || '');
   const [date,        setDate]        = useState(entry?.date || new Date().toISOString().slice(0, 10));
   const [ticketId,    setTicketId]    = useState(entry?.ticket_id ? String(entry.ticket_id) : '');
@@ -53,6 +54,7 @@ export default function TimeEntryForm({ entry, workspaceId, userId, tickets = []
     setErrors({});
     setSaving(true);
 
+    const parsedRate = parseFloat(hourlyRate);
     const payload = {
       workspace_id:     workspaceId,
       user_id:          userId,
@@ -60,6 +62,7 @@ export default function TimeEntryForm({ entry, workspaceId, userId, tickets = []
       description:      description.trim(),
       duration_minutes: totalMins,
       is_billable:      isBillable,
+      hourly_rate:      isBillable && parsedRate > 0 ? parsedRate : null,
       notes:            notes.trim(),
       date,
       is_running:       false,
@@ -212,6 +215,34 @@ export default function TimeEntryForm({ entry, workspaceId, userId, tickets = []
             </span>
             <div className={`te-switch${isBillable ? ' on' : ''}`} />
           </div>
+
+          {/* Hourly rate — only shown when billable */}
+          {isBillable && (
+            <div className="field">
+              <div className="flabel">Hourly Rate <span style={{ color: 'var(--text3)', fontWeight: 400 }}>(optional)</span></div>
+              <div className="te-rate-row">
+                <span className="te-rate-prefix">$</span>
+                <input
+                  className="finput te-rate-input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={hourlyRate}
+                  onChange={(e) => setHourlyRate(e.target.value)}
+                />
+                <span className="te-rate-suffix">/ hr</span>
+                {parseFloat(hourlyRate) > 0 && totalMins > 0 && (
+                  <span className="te-rate-amount">
+                    = ${((parseFloat(hourlyRate) * totalMins) / 60).toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 4 }}>
+                Your rate is private — only visible to workspace managers.
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer */}

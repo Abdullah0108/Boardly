@@ -29,6 +29,7 @@ export default function ManageModal({
   const [savingAssign, setSavingAssign]     = useState(null);
   const [assignToast, setAssignToast]       = useState(null);
   const [deletingWs, setDeletingWs]         = useState(false);
+  const [savingRole, setSavingRole]         = useState(null); // user_id being saved
 
   // Local optimistic copy — updates instantly so checkboxes are always correct
   const [localTmLinks, setLocalTmLinks] = useState(teamMemberLinks);
@@ -136,6 +137,23 @@ export default function ManageModal({
     onClose();
   };
 
+  const updatePermissionLevel = async (mem, level) => {
+    setSavingRole(mem.user_id);
+    const { error } = await supabase
+      .from('members')
+      .update({ permission_level: level })
+      .eq('id', mem.id);
+    if (error) showToast(`Failed: ${error.message}`, true);
+    else showToast(`${mem.full_name} is now a ${level.charAt(0).toUpperCase() + level.slice(1)}`);
+    setSavingRole(null);
+  };
+
+  const PERMISSION_LEVELS = [
+    { value: 'manager',  label: 'Manager',  desc: 'Can manage teams, view all time, approve billing' },
+    { value: 'employee', label: 'Employee', desc: 'Standard access — log time, manage own tickets' },
+    { value: 'viewer',   label: 'Viewer',   desc: 'Read-only — can view board but not edit' },
+  ];
+
   const getMemberTeams = (mem) => {
     const ids = localTmLinks.filter((tm) => tm.user_id === mem.user_id).map((tm) => tm.team_id);
     return teams.filter((t) => ids.includes(t.id));
@@ -195,7 +213,12 @@ export default function ManageModal({
                           )}
                         </div>
                       </div>
-                      {m.is_founder && <span className="badge badge-founder">Founder</span>}
+                      {m.is_founder
+                        ? <span className="badge badge-founder">Owner</span>
+                        : <span className={`badge badge-role badge-role-${m.permission_level || 'employee'}`}>
+                            {(m.permission_level || 'employee').charAt(0).toUpperCase() + (m.permission_level || 'employee').slice(1)}
+                          </span>
+                      }
                       {currentMember?.is_founder && !m.is_founder && (
                         <button
                           className="ibtn"
@@ -211,6 +234,33 @@ export default function ManageModal({
                     {/* Team assignment chips */}
                     {isExpanded && currentMember?.is_founder && (
                       <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+                        {/* Permission Level */}
+                        <div style={{ marginBottom: 14 }}>
+                          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 8 }}>
+                            Permission Level
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {PERMISSION_LEVELS.map(({ value, label, desc }) => {
+                              const current = m.permission_level || 'employee';
+                              const isActive = current === value;
+                              return (
+                                <button
+                                  key={value}
+                                  title={desc}
+                                  disabled={savingRole === m.user_id}
+                                  onClick={() => !isActive && updatePermissionLevel(m, value)}
+                                  className={`role-chip${isActive ? ' active' : ''}`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--text3)', marginTop: 5 }}>
+                            {PERMISSION_LEVELS.find(p => p.value === (m.permission_level || 'employee'))?.desc}
+                          </div>
+                        </div>
+
                         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--text3)', marginBottom: 8 }}>
                           Assign to Teams
                         </div>
