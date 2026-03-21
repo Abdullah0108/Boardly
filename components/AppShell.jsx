@@ -112,6 +112,7 @@ export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
+  const sidebarHideTimer = useRef(null);
   const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki' | 'time' | 'dashboard'
 
   // ── Time tracking state
@@ -133,9 +134,22 @@ export default function AppShell() {
       setSidebarHovered(false);
     }
   };
-  // Hover reveal: in dual-sidebar views the sidebar peeks out on hover, hides on leave
+  // Hover reveal: in dual-sidebar views the sidebar peeks out on hover, hides after 5s on leave
   const isDualView = DUAL_SIDEBAR_VIEWS.includes(view);
   const sidebarEffectivelyCollapsed = mainSidebarCollapsed && !sidebarHovered;
+
+  const handleSidebarMouseEnter = () => {
+    if (!isDualView) return;
+    clearTimeout(sidebarHideTimer.current);
+    setSidebarHovered(true);
+  };
+
+  const handleSidebarMouseLeave = () => {
+    if (!isDualView) return;
+    sidebarHideTimer.current = setTimeout(() => {
+      setSidebarHovered(false);
+    }, 5000);
+  };
 
   // ── Chat state
   const [chatChannels,      setChatChannels]      = useState([]);
@@ -981,8 +995,8 @@ export default function AppShell() {
         isOpen={sidebarOpen}
         isCollapsed={sidebarEffectivelyCollapsed}
         isFloating={isDualView && sidebarHovered}
-        onMouseEnter={isDualView ? () => setSidebarHovered(true) : undefined}
-        onMouseLeave={isDualView ? () => setSidebarHovered(false) : undefined}
+        onMouseEnter={isDualView ? handleSidebarMouseEnter : undefined}
+        onMouseLeave={isDualView ? handleSidebarMouseLeave : undefined}
         onClose={() => setSidebarOpen(false)}
         view={view}
         setView={handleSetView}
