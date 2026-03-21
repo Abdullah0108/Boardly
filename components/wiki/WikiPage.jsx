@@ -204,34 +204,41 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
 
   const addLink = async (entityType, entityId, label = null) => {
     setLinkError('');
-    const { data, error } = await supabase.from('wiki_links').insert({
+
+    // Build the link object we'll add to UI regardless of DB result
+    const optimisticLink = {
+      id: `temp_${Date.now()}`,
       page_id: page.id,
       workspace_id: workspaceId,
       entity_type: entityType,
-      entity_id: String(entityId).slice(0, 2000), // guard URL length
-      ...(label ? { metadata: { label } } : {}),
-    }).select().single();
+      entity_id: String(entityId).slice(0, 2000),
+      metadata: label ? { label } : null,
+      created_at: new Date().toISOString(),
+    };
 
-    if (error) {
-      // Table might not exist — store link locally as a fallback and surface the error
-      setLinkError(`Couldn't save to database. Run the SQL migration in Supabase. Error: ${error.message}`);
-      // Still show in UI temporarily so the user sees it worked locally
-      const tempLink = {
-        id: `temp_${Date.now()}`,
-        page_id: page.id,
-        entity_type: entityType,
-        entity_id: String(entityId),
-        metadata: label ? { label } : null,
-      };
-      setLinks(prev => [...prev, tempLink]);
-    } else if (data) {
-      setLinks(prev => [...prev, data]);
-    }
-
+    // Add to UI immediately (optimistic)
+    setLinks(prev => [...prev, optimisticLink]);
     setAdding(false);
     setSearch('');
     setUrlInput('');
     setUrlLabel('');
+
+    // Persist to DB — replace temp entry with real one on success
+    const { data, error } = await supabase.from('wiki_links').insert({
+      page_id: page.id,
+      workspace_id: workspaceId,
+      entity_type: entityType,
+      entity_id: String(entityId).slice(0, 2000),
+      ...(label ? { metadata: { label } } : {}),
+    }).select().single();
+
+    if (error) {
+      setLinkError(`Save failed: ${error.message}. Make sure you ran the SQL migration.`);
+      // Keep the optimistic entry visible so user isn't confused
+    } else if (data) {
+      // Replace temp id with real DB id
+      setLinks(prev => prev.map(l => l.id === optimisticLink.id ? data : l));
+    }
   };
 
   const addUrl = () => {

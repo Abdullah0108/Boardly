@@ -580,8 +580,16 @@ CREATE POLICY "wiki_links_all" ON wiki_links
   FOR ALL USING (is_workspace_member(workspace_id))
   WITH CHECK (is_workspace_member(workspace_id));
 
--- Enable Realtime for wiki_pages so all editors see live updates
-ALTER PUBLICATION supabase_realtime ADD TABLE wiki_pages;
+-- Enable Realtime for wiki_pages (safe — skips if already added)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'wiki_pages'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE wiki_pages;
+  END IF;
+END $$;
 
 -- ── Storage bucket for wiki file uploads ──
 INSERT INTO storage.buckets (id, name, public, file_size_limit)
