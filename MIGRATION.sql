@@ -710,6 +710,113 @@ ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS paid_by      uuid REFERENCES a
 NOTIFY pgrst, 'reload schema';
 
 -- ──────────────────────────────────────────────────────────────
+-- SECTION 24: CALENDAR & SCHEDULING
+-- Run in Supabase SQL Editor to enable the Calendar feature.
+-- ──────────────────────────────────────────────────────────────
+
+-- Core events table
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  workspace_id         uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  created_by           uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title                text NOT NULL DEFAULT '',
+  description          text NOT NULL DEFAULT '',
+  -- event_type: 'event' | 'meeting' | 'work_block' | 'reminder' | 'milestone'
+  event_type           text NOT NULL DEFAULT 'event',
+  start_at             timestamptz NOT NULL,
+  end_at               timestamptz NOT NULL,
+  all_day              boolean NOT NULL DEFAULT false,
+  timezone             text NOT NULL DEFAULT 'UTC',
+  location             text NOT NULL DEFAULT '',
+  color                text NOT NULL DEFAULT '',
+  is_private           boolean NOT NULL DEFAULT false,
+  -- Linked entities (optional)
+  ticket_id            bigint REFERENCES tickets(id) ON DELETE SET NULL,
+  wiki_page_id         uuid,
+  -- Recurrence: 'daily' | 'weekly' | 'weekdays' | 'monthly' | ''
+  recurrence_rule      text NOT NULL DEFAULT '',
+  recurrence_parent_id uuid REFERENCES calendar_events(id) ON DELETE CASCADE,
+  -- Google Calendar sync (architecture placeholder)
+  gcal_event_id        text NOT NULL DEFAULT '',
+  created_at           timestamptz DEFAULT now(),
+  updated_at           timestamptz DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ce_workspace ON calendar_events(workspace_id, start_at);
+CREATE INDEX IF NOT EXISTS idx_ce_creator   ON calendar_events(created_by, start_at);
+CREATE INDEX IF NOT EXISTS idx_ce_ticket    ON calendar_events(ticket_id);
+
+-- Attendees junction table
+CREATE TABLE IF NOT EXISTS calendar_attendees (
+  id       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id uuid NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+  user_id  uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  -- status: 'pending' | 'accepted' | 'declined'
+  status   text NOT NULL DEFAULT 'pending',
+  UNIQUE(event_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ca_event ON calendar_attendees(event_id);
+CREATE INDEX IF NOT EXISTS idx_ca_user  ON calendar_attendees(user_id);
+
+-- Row Level Security
+ALTER TABLE calendar_events    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE calendar_attendees ENABLE ROW LEVEL SECURITY;
+
+-- Creator can fully manage their events
+CREATE POLICY "cal_creator_all" ON calendar_events
+  FOR ALL USING (created_by = auth.uid());
+
+-- Workspace members can read non-private events
+CREATE POLICY "cal_members_read" ON calendar_events
+  FOR SELECT USING (
+    is_private = false AND is_workspace_member(workspace_id)
+  );
+
+-- Attendees can read events they are invited to (even if private)
+CREATE POLICY "cal_attendees_read" ON calendar_events
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM calendar_attendees
+      WHERE event_id = calendar_events.id AND user_id = auth.uid()
+    )
+  );
+
+-- Attendees table: creator manages, attendees read own rows
+CREATE POLICY "cal_att_creator" ON calendar_attendees
+  FOR ALL USING (
+    EXISTS (
+      SELECT 1 FROM calendar_events
+      WHERE id = event_id AND created_by = auth.uid()
+    )
+  );
+
+CREATE POLICY "cal_att_self" ON calendar_attendees
+  FOR SELECT USING (user_id = auth.uid());
+
+CREATE POLICY "cal_att_self_update" ON calendar_attendees
+  FOR UPDATE USING (user_id = auth.uid());
+
+-- Publish to realtime
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'calendar_events'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE calendar_events;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'calendar_attendees'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE calendar_attendees;
+  END IF;
+END $$;
+
+NOTIFY pgrst, 'reload schema';
+
+-- ──────────────────────────────────────────────────────────────
 -- DONE ✓
 -- After running this migration:
 -- 1. Go to Supabase Dashboard → Database → Replication

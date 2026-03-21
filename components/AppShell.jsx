@@ -18,6 +18,7 @@ import ChatView          from '@/components/chat/ChatView';
 import FilesView         from '@/components/files/FilesView';
 import WikiView          from '@/components/wiki/WikiView';
 import TimeTrackerView  from '@/components/TimeTracker/TimeTrackerView';
+import CalendarView     from '@/components/Calendar/CalendarView';
 import DashboardView    from '@/components/Dashboard/DashboardView';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
@@ -990,7 +991,7 @@ export default function AppShell() {
             </button>
           )}
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : view === 'calendar' ? 'Calendar' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -1072,7 +1073,15 @@ export default function AppShell() {
         )}
 
         {/* ── Main content ── */}
-        {view === 'dashboard' ? (
+        {view === 'calendar' ? (
+          <CalendarView
+            workspaceId={activeWsId}
+            userId={user?.id}
+            member={member}
+            allMembers={allMembers}
+            tickets={tickets}
+          />
+        ) : view === 'dashboard' ? (
           <DashboardView
             workspaceId={activeWsId}
             userId={user?.id}

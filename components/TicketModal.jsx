@@ -9,7 +9,8 @@ import AttachmentUpload, { extractImagesFromText, stripImageMarkdown } from '@/c
 import Lightbox from '@/components/Lightbox';
 import TimerButton, { fmtMinutes } from '@/components/TimeTracker/TimerButton';
 import TimeEntryForm from '@/components/TimeTracker/TimeEntryForm';
-import { X, Plus, Check, Send, Trash, IconEdit2 } from '@/components/icons';
+import { X, Plus, Check, Send, Trash, IconEdit2, IconCalendar } from '@/components/icons';
+import EventModal from '@/components/Calendar/EventModal';
 
 const PRIORITY_OPTS = [
   { value: 'low',    label: 'Low',    color: '#16a34a' },
@@ -45,6 +46,7 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
   const [lightbox, setLightbox]       = useState(null);
   const [timeLog,   setTimeLog]       = useState([]);
   const [editTE,    setEditTE]        = useState(null);   // null | 'new' | entry object
+  const [showSchedule, setShowSchedule] = useState(false);
   const cRef     = useRef(null);
   const titleRef = useRef(null);
 
@@ -134,18 +136,29 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
             <div className="ticket-id" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {isNew ? 'NEW TICKET' : `#${String(form.id).slice(-6).toUpperCase()}`}
               {!isNew && workspaceId && currentUser && (
-                <TimerButton
-                  ticketId={form.id}
-                  workspaceId={workspaceId}
-                  userId={currentUser.id}
-                  activeTimer={activeTimer}
-                  onTimerStart={(e) => { onTimerStart?.(e); }}
-                  onTimerStop={(e) => {
-                    onTimerStop?.(e);
-                    if (e && !e.is_running) setTimeLog(prev => [e, ...prev.filter(t => t.id !== e.id)]);
-                  }}
-                  size="sm"
-                />
+                <>
+                  <TimerButton
+                    ticketId={form.id}
+                    workspaceId={workspaceId}
+                    userId={currentUser.id}
+                    activeTimer={activeTimer}
+                    onTimerStart={(e) => { onTimerStart?.(e); }}
+                    onTimerStop={(e) => {
+                      onTimerStop?.(e);
+                      if (e && !e.is_running) setTimeLog(prev => [e, ...prev.filter(t => t.id !== e.id)]);
+                    }}
+                    size="sm"
+                  />
+                  <button
+                    className="ibtn"
+                    title="Schedule work block on calendar"
+                    style={{ fontSize: 11, gap: 4, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--border)' }}
+                    onClick={() => setShowSchedule(true)}
+                  >
+                    <IconCalendar size={12} />
+                    <span style={{ fontSize: 11 }}>Schedule</span>
+                  </button>
+                </>
               )}
             </div>
             <input
@@ -372,6 +385,19 @@ export default function TicketModal({ ticket, onClose, onSave, onDelete, isNew, 
           }}
           onDelete={(id) => setTimeLog(prev => prev.filter(e => e.id !== id))}
           onClose={() => setEditTE(null)}
+        />
+      )}
+
+      {showSchedule && workspaceId && currentUser && (
+        <EventModal
+          event={{ event_type: 'work_block', title: `Work: ${form.title}`, ticket_id: form.id }}
+          workspaceId={workspaceId}
+          userId={currentUser.id}
+          members={teamMembers || []}
+          tickets={[{ id: form.id, title: form.title }]}
+          onClose={() => setShowSchedule(false)}
+          onSave={() => {}}
+          onDelete={() => {}}
         />
       )}
     </div>
