@@ -122,6 +122,7 @@ export default function AppShell() {
   const DUAL_SIDEBAR_VIEWS = ['chat', 'files', 'wiki'];
   const handleSetView = (newView) => {
     setView(newView);
+    setSidebarOpen(false); // always close mobile drawer on navigation
     if (DUAL_SIDEBAR_VIEWS.includes(newView)) {
       setMainSidebarCollapsed(true);
       setSidebarHovered(false);
@@ -968,7 +969,7 @@ export default function AppShell() {
       <div className="main">
         {/* ── Topbar ── */}
         <div className="topbar">
-          <button className="hamburger" onClick={() => setSidebarOpen(true)} aria-label="Open menu">
+          <button className="hamburger" onClick={() => setSidebarOpen(o => !o)} aria-label="Toggle menu">
             <Menu />
           </button>
           {/* Desktop sidebar toggle — shown only when main sidebar is collapsed */}
