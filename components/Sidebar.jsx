@@ -21,6 +21,9 @@ export default function Sidebar({
   setShowAddWs,
   isOpen,
   isCollapsed,
+  isFloating,
+  onMouseEnter,
+  onMouseLeave,
   onClose,
   view,
   setView,
@@ -32,7 +35,11 @@ export default function Sidebar({
   const avatarColor = member?.settings?.avatarColor ?? '#3b82f6';
 
   return (
-    <aside className={`sidebar${isOpen ? ' open' : ''}${isCollapsed && !isOpen ? ' desk-collapsed' : ''}`}>
+    <aside
+      className={`sidebar${isOpen ? ' open' : ''}${isCollapsed && !isOpen ? ' desk-collapsed' : ''}${isFloating ? ' sidebar-floating' : ''}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       {/* Logo */}
       <div className="sidebar-logo">
         <div className="logo-mark">

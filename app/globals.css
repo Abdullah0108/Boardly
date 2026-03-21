@@ -137,6 +137,8 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 }
 /* Sidebar collapsed state — triggered by dual-sidebar views (chat/files/wiki) */
 .sidebar.desk-collapsed { width: 0 !important; border-right: none !important; opacity: 0; pointer-events: none; min-width: 0; }
+/* When hovered in dual-sidebar view, sidebar floats over content without pushing layout */
+.sidebar.sidebar-floating { position: absolute; left: 0; top: 0; bottom: 0; z-index: 200; box-shadow: 4px 0 24px rgba(0,0,0,.13); }
 
 /* Desktop sidebar toggle button — shown when main sidebar is collapsed */
 .desk-sidebar-toggle { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; border: none; background: none; color: var(--text3); cursor: pointer; flex-shrink: 0; transition: background .15s, color .15s; }

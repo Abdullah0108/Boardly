@@ -223,13 +223,12 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
     setUrlInput('');
     setUrlLabel('');
 
-    // Persist to DB — replace temp entry with real one on success
+    // Persist to DB — no metadata column (store label in entity_id for urls/uploads)
     const { data, error } = await supabase.from('wiki_links').insert({
       page_id: page.id,
       workspace_id: workspaceId,
       entity_type: entityType,
       entity_id: String(entityId).slice(0, 2000),
-      ...(label ? { metadata: { label } } : {}),
     }).select().single();
 
     if (error) {
@@ -293,8 +292,10 @@ function LinkedItems({ page, workspaceId, tickets, onClose }) {
       title = link.metadata?.label || link.entity_id;
       href = link.entity_id;
     } else if (link.entity_type === 'upload') {
-      title = link.metadata?.label || link.entity_id;
-      href = link.entity_id.startsWith('local://') ? null : link.entity_id;
+      // label stored in optimistic metadata, or derive from entity_id path/filename
+      const raw = link.entity_id || '';
+      title = link.metadata?.label || raw.replace('local://', '').split('/').pop() || raw;
+      href = raw.startsWith('local://') ? null : raw;
     }
 
     return (

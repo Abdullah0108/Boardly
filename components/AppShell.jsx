@@ -107,6 +107,7 @@ export default function AppShell() {
   const [showNotifs, setShowNotifs]   = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mainSidebarCollapsed, setMainSidebarCollapsed] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
   const [view, setView]               = useState('board'); // 'board' | 'todos' | 'journal' | 'chat' | 'files' | 'wiki'
 
   // Auto-collapse main sidebar for views that have their own secondary sidebar
@@ -115,10 +116,15 @@ export default function AppShell() {
     setView(newView);
     if (DUAL_SIDEBAR_VIEWS.includes(newView)) {
       setMainSidebarCollapsed(true);
+      setSidebarHovered(false);
     } else {
       setMainSidebarCollapsed(false);
+      setSidebarHovered(false);
     }
   };
+  // Hover reveal: in dual-sidebar views the sidebar peeks out on hover, hides on leave
+  const isDualView = DUAL_SIDEBAR_VIEWS.includes(view);
+  const sidebarEffectivelyCollapsed = mainSidebarCollapsed && !sidebarHovered;
 
   // ── Chat state
   const [chatChannels,      setChatChannels]      = useState([]);
@@ -839,7 +845,10 @@ export default function AppShell() {
         setShowCustomize={setShowCustomize}
         setShowAddWs={setShowAddWs}
         isOpen={sidebarOpen}
-        isCollapsed={mainSidebarCollapsed}
+        isCollapsed={sidebarEffectivelyCollapsed}
+        isFloating={isDualView && sidebarHovered}
+        onMouseEnter={isDualView ? () => setSidebarHovered(true) : undefined}
+        onMouseLeave={isDualView ? () => setSidebarHovered(false) : undefined}
         onClose={() => setSidebarOpen(false)}
         view={view}
         setView={handleSetView}
