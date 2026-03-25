@@ -263,17 +263,38 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
       return;
     }
 
-    // Broadcast focus started
+    const endTime = new Date(Date.now() + effectiveDuration * 60 * 1000).toISOString();
+
+    // Broadcast focus started (for desktop agent + teammates)
     supabase.channel('focus:' + workspaceId).send({
       type: 'broadcast',
       event: 'focus_started',
       payload: {
         user_id: user.id,
         session_id: session.id,
-        end_time: new Date(Date.now() + effectiveDuration * 60 * 1000).toISOString(),
+        end_time: endTime,
         strict_mode: strictMode,
+        blocked_sites: blockSites ? blockedSites : [],
+        silence_notifications: silenceNotifs,
+        task_label: selectedTicket?.title || null,
+        planned_duration: effectiveDuration,
       },
     }).catch(() => {});
+
+    // Tell the Chrome extension directly via content script bridge
+    if (typeof window !== 'undefined') {
+      window.postMessage({
+        type: 'BOARDLY_START_FOCUS',
+        payload: {
+          sessionId: session.id,
+          endTime,
+          strictMode,
+          blockedSites: blockSites ? blockedSites : [],
+          taskLabel: selectedTicket?.title || null,
+          plannedDuration: effectiveDuration,
+        }
+      }, '*');
+    }
 
     setLoading(false);
     onStart(session);
@@ -766,6 +787,10 @@ function FocusScreen({ session, workspaceId, workspaceName, onComplete, onInterr
       type: 'broadcast', event: 'focus_ended',
       payload: { user_id: session.user_id, session_id: session.id },
     }).catch(() => {});
+
+    if (typeof window !== 'undefined') {
+      window.postMessage({ type: 'BOARDLY_END_FOCUS', reason: 'completed' }, '*');
+    }
 
     onComplete({ ...session, actual_duration: actualDuration, distractions_blocked: distractionsBlocked });
   }, [session, totalSecs, secondsLeft, distractionsBlocked, workspaceId, onComplete]);

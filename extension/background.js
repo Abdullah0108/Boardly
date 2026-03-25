@@ -8,20 +8,24 @@ let focusState = {
   distractionsCount: 0
 };
 
-// On install: set up alarm check
-chrome.runtime.onInstalled.addListener(() => {
+// Restore state on install AND on service worker wake-up
+function restoreState() {
   chrome.storage.local.get(['focusState'], (result) => {
     if (result.focusState) {
       focusState = result.focusState;
       if (focusState.active && new Date(focusState.endTime) > new Date()) {
         updateBlocking(true, focusState.blockedSites);
+        chrome.action.setBadgeText({ text: 'ON' });
+        chrome.action.setBadgeBackgroundColor({ color: '#1a7a42' });
       } else if (focusState.active) {
-        // Session expired while browser was closed
         endFocusSession('completed');
       }
     }
   });
-});
+}
+
+chrome.runtime.onInstalled.addListener(restoreState);
+chrome.runtime.onStartup.addListener(restoreState);
 
 // Listen for messages from web app and popup
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -79,7 +83,7 @@ function startFocusSession(payload) {
   chrome.alarms.create('focusEnd', { delayInMinutes: msLeft / 60000 });
 
   // Update badge
-  chrome.action.setBadgeText({ text: '🟢' });
+  chrome.action.setBadgeText({ text: 'ON' });
   chrome.action.setBadgeBackgroundColor({ color: '#1a7a42' });
 }
 
@@ -113,7 +117,7 @@ async function updateBlocking(enable, sites) {
     priority: 1,
     action: {
       type: 'redirect',
-      redirect: { extensionPath: '/blocked.html' }
+      redirect: { extensionPath: `/blocked.html?blocked=${encodeURIComponent(domain)}` }
     },
     condition: {
       urlFilter: `||${domain}`,
