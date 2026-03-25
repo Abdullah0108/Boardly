@@ -63,17 +63,17 @@ function FolderNode({ folder, allFolders, activeFolderId, onSelect, depth = 0, o
               : <IconLock size={9} style={{ opacity: 0.35, flexShrink: 0 }} />
             }
           </button>
-          <button
-            className="fs-folder-del-btn"
-            title="Delete folder"
-            onClick={e => {
-              e.stopPropagation();
-              if (window.confirm(`Delete folder "${folder.name}"?`)) onDelete(folder.id);
-            }}
-          >
-            <Trash />
-          </button>
         )}
+        <button
+          className="fs-folder-del-btn"
+          title="Delete folder"
+          onClick={e => {
+            e.stopPropagation();
+            if (window.confirm(`Delete folder "${folder.name}"?`)) onDelete(folder.id);
+          }}
+        >
+          <Trash />
+        </button>
 
         {/* Context menu */}
         {showCtx && (
