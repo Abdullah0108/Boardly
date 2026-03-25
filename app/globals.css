@@ -4073,3 +4073,12 @@ html, body { height: 100%; }
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+
+.habit-badge-pill {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
