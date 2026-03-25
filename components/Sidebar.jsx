@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -168,6 +168,14 @@ export default function Sidebar({
         >
           <IconHabit size={18} />
           <span className="nav-label">Habits</span>
+        </button>
+        <button
+          className={`nav-btn${view === 'whiteboard' ? ' active' : ''}`}
+          onClick={() => { setView('whiteboard'); onClose(); }}
+          title="Whiteboard"
+        >
+          <IconWhiteboard size={18} />
+          <span className="nav-label">Whiteboard</span>
         </button>
       </nav>
 
