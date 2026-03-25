@@ -3,6 +3,29 @@
 import { useState } from 'react';
 import { IconFolder, IconFiles, IconChevronRight, IconChevronDown, IconLock, Trash } from '@/components/icons';
 
+function DeleteConfirmModal({ folderName, onConfirm, onCancel }) {
+  return (
+    <div className="confirm-overlay" onClick={onCancel}>
+      <div className="confirm-modal" onClick={e => e.stopPropagation()}>
+        <div className="confirm-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+          </svg>
+        </div>
+        <div className="confirm-title">Delete folder</div>
+        <div className="confirm-body">
+          Are you sure you want to delete <strong>"{folderName}"</strong>?<br />This cannot be undone.
+        </div>
+        <div className="confirm-actions">
+          <button className="confirm-btn-cancel" onClick={onCancel}>Cancel</button>
+          <button className="confirm-btn-danger" onClick={onConfirm}>Delete</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const OrgIcon = () => (
   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, opacity: 0.5 }}>
     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
@@ -18,6 +41,7 @@ function FolderNode({ folder, allFolders, activeFolderId, onSelect, depth = 0, o
   const [renaming, setRenaming] = useState(false);
   const [renameVal, setRenameVal] = useState(folder.name);
   const [showCtx, setShowCtx] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const hasChildren = children.length > 0;
 
@@ -67,10 +91,7 @@ function FolderNode({ folder, allFolders, activeFolderId, onSelect, depth = 0, o
         <button
           className="fs-folder-del-btn"
           title="Delete folder"
-          onClick={e => {
-            e.stopPropagation();
-            if (window.confirm(`Delete folder "${folder.name}"?`)) onDelete(folder.id);
-          }}
+          onClick={e => { e.stopPropagation(); setConfirmDelete(true); }}
         >
           <Trash />
         </button>
@@ -81,11 +102,20 @@ function FolderNode({ folder, allFolders, activeFolderId, onSelect, depth = 0, o
             <div className="fs-ctx-backdrop" onClick={() => setShowCtx(false)} />
             <div className="fs-ctx-menu">
               <button onClick={() => { setRenaming(true); setShowCtx(false); }}>Rename</button>
-              <button className="danger" onClick={() => { onDelete(folder.id); setShowCtx(false); }}>Delete</button>
+              <button className="danger" onClick={() => { setConfirmDelete(true); setShowCtx(false); }}>Delete</button>
             </div>
           </>
         )}
       </div>
+
+      {/* Delete confirmation modal */}
+      {confirmDelete && (
+        <DeleteConfirmModal
+          folderName={folder.name}
+          onConfirm={() => { onDelete(folder.id); setConfirmDelete(false); }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
 
       {/* Children */}
       {expanded && children.map(child => (
