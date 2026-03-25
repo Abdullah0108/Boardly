@@ -69,7 +69,7 @@
   </style>
 </head>
 <body>
-  <div class="icon">🎯</div>
+  <div class="icon">&#127919;</div>
   <h1>You're in Focus Mode</h1>
   <p>This site is blocked to help you stay on track. You're doing great.</p>
 
@@ -82,63 +82,12 @@
 
   <div id="task-label" style="color: #A8A8A4; font-size: 14px; display: none;"></div>
 
-  <div id="strict-badge" class="strict-badge" style="display:none">🔒 Strict Mode</div>
+  <div id="strict-badge" class="strict-badge" style="display:none">&#128274; Strict Mode</div>
 
-  <button class="btn btn-break" id="breakBtn" onclick="breakFocus()">
-    Break Focus
-  </button>
+  <button class="btn btn-break" id="breakBtn">Break Focus</button>
 
-  <span class="back-link" onclick="history.back()">← Go back</span>
+  <span class="back-link" id="backLink">&#8592; Go back</span>
 
-  <script>
-    let focusState = null;
-
-    function updateTimer() {
-      if (!focusState || !focusState.endTime) return;
-      const remaining = Math.max(0, new Date(focusState.endTime) - Date.now());
-      const mins = Math.floor(remaining / 60000);
-      const secs = Math.floor((remaining % 60000) / 1000);
-      document.getElementById('timer').textContent =
-        String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0');
-      if (remaining === 0) clearInterval(timerInterval);
-    }
-
-    let timerInterval;
-
-    chrome.runtime.sendMessage({ type: 'GET_STATE' }, (response) => {
-      if (!response) return;
-      focusState = response.focusState;
-
-      if (focusState.taskLabel) {
-        const el = document.getElementById('task-label');
-        el.textContent = '📋 ' + focusState.taskLabel;
-        el.style.display = 'block';
-      }
-
-      if (focusState.strictMode) {
-        document.getElementById('strict-badge').style.display = 'block';
-        document.getElementById('breakBtn').disabled = true;
-        document.getElementById('breakBtn').title = 'Strict mode is enabled';
-      }
-
-      const referrer = new URL(location.href);
-      const blocked = referrer.searchParams.get('blocked') || 'this site';
-      const domainEl = document.getElementById('domain-badge');
-      domainEl.textContent = blocked;
-      domainEl.style.display = 'block';
-
-      updateTimer();
-      timerInterval = setInterval(updateTimer, 1000);
-    });
-
-    function breakFocus() {
-      if (focusState && focusState.strictMode) return;
-      const confirmed = confirm('Are you sure you want to break your focus session?');
-      if (confirmed) {
-        chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: 'user_break' });
-        history.back();
-      }
-    }
-  </script>
+  <script src="blocked.js"></script>
 </body>
 </html>

@@ -66,4 +66,9 @@ function openBoardly() {
   chrome.tabs.create({ url: 'https://boardly-beta.vercel.app/app' });
 }
 
-init();
+// Wire up buttons via event listeners (no inline onclick — CSP requires this)
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('end-btn').addEventListener('click', endSession);
+  document.getElementById('open-btn').addEventListener('click', openBoardly);
+  init();
+});
