@@ -218,16 +218,17 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 .org-switcher-btn .org-icon { font-size: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .org-switcher-btn .org-name { font-size: 9px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; text-align: center; }
 .org-switcher-btn > svg:last-child { display: none; }
-.org-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 300; box-shadow: var(--sh-lg); overflow: hidden; }
-.org-item { display: flex; align-items: center; gap: 8px; width: 100%; min-width: max-content; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); text-align: left; transition: background .1s; }
+.org-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 300; box-shadow: var(--sh-lg); overflow: visible; }
+.org-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); text-align: left; transition: background .1s; white-space: nowrap; }
 .org-item:hover { background: var(--surface2); color: var(--text); }
+.org-item:first-child { border-radius: 9px 9px 0 0; }
 .org-item.active { background: var(--accent-bg); color: var(--text); font-weight: 600; }
 .org-item .org-icon { font-size: 15px; }
-.org-item .org-label { font-weight: 500; white-space: nowrap; }
+.org-item .org-label { font-weight: 500; }
 .org-manage-btn { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--border); background: var(--surface2); color: var(--text3); cursor: pointer; flex-shrink: 0; transition: background .15s, color .15s; }
 .org-manage-btn:hover { background: var(--text); color: var(--bg); }
 .org-divider { height: 1px; background: var(--border); margin: 4px 0; }
-.org-add-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); font-weight: 500; transition: background .1s; }
+.org-add-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); font-weight: 500; transition: background .1s; white-space: nowrap; border-radius: 0 0 9px 9px; }
 .org-add-btn:hover { background: var(--surface2); color: var(--text); }
 
 /* ── MAIN AREA ── */
