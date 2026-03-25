@@ -5,71 +5,341 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      width: 280px;
+      width: 320px;
       background: #111111;
       color: #EFEFEC;
       font-family: -apple-system, 'Geist', sans-serif;
-      padding: 16px;
+      font-size: 13px;
     }
-    .header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
-    .logo { font-size: 20px; }
-    h2 { font-size: 15px; font-weight: 600; }
-    .status-card {
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.1);
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px 11px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .header-left { display: flex; align-items: center; gap: 8px; }
+    .logo { font-size: 18px; }
+    .app-name { font-size: 14px; font-weight: 600; }
+    .conn-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #5A5A58; }
+    .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: #5A5A58; transition: background 0.3s; }
+    .conn-dot.connected { background: #2ea860; box-shadow: 0 0 5px rgba(46,168,96,0.6); }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding: 0 4px;
+    }
+    .tab {
+      flex: 1; padding: 9px 4px; text-align: center;
+      font-size: 12px; color: #5A5A58; cursor: pointer;
+      border-bottom: 2px solid transparent; transition: all 0.15s;
+    }
+    .tab:hover { color: #A8A8A4; }
+    .tab.active { color: #EFEFEC; border-bottom-color: #2ea860; font-weight: 500; }
+
+    /* ── Content ── */
+    .content { padding: 14px 16px; min-height: 200px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Status tab ── */
+    .idle-state { text-align: center; padding: 20px 0; }
+    .idle-icon { font-size: 36px; margin-bottom: 10px; }
+    .idle-title { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+    .idle-sub { font-size: 12px; color: #5A5A58; margin-bottom: 16px; line-height: 1.5; }
+
+    .session-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .session-title { font-size: 12px; color: #A8A8A4; }
+    .active-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #2ea860; box-shadow: 0 0 6px #2ea860;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+    .timer-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
       border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 12px;
+      padding: 14px 14px 12px;
+      text-align: center; margin-bottom: 12px;
     }
-    .status-row { display: flex; align-items: center; justify-content: space-between; }
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #5A5A58; }
-    .status-dot.active { background: #2ea860; box-shadow: 0 0 6px #2ea860; animation: pulse 2s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
-    .timer-big { font-size: 28px; font-weight: 700; text-align: center; margin: 12px 0; font-variant-numeric: tabular-nums; }
-    .task-label { font-size: 12px; color: #A8A8A4; text-align: center; margin-bottom: 12px; }
-    .btn { width: 100%; padding: 10px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; }
-    .btn-end { background: rgba(224,68,58,0.15); color: #e0443a; border: 1px solid rgba(224,68,58,0.2); }
-    .btn-open { background: rgba(255,255,255,0.08); color: #EFEFEC; border: 1px solid rgba(255,255,255,0.1); }
-    .idle-text { font-size: 13px; color: #5A5A58; text-align: center; margin: 12px 0; }
-    .stats { display: flex; gap: 8px; margin-top: 12px; }
-    .stat { flex: 1; background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px; text-align: center; }
-    .stat-val { font-size: 18px; font-weight: 700; }
-    .stat-label { font-size: 11px; color: #5A5A58; margin-top: 2px; }
-    .strict-note { font-size: 11px; color: #9b6dd1; text-align: center; margin-top: 8px; }
+    .timer-big { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+    .timer-sub { font-size: 10px; color: #5A5A58; margin-top: 3px; text-transform: uppercase; letter-spacing: 1px; }
+    .task-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 9px; background: rgba(255,255,255,0.06);
+      border-radius: 6px; padding: 4px 10px;
+      font-size: 12px; color: #A8A8A4; max-width: 100%; overflow: hidden;
+    }
+
+    .stat-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .stat-box { flex: 1; background: rgba(255,255,255,0.04); border-radius: 8px; padding: 9px 6px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: 700; }
+    .stat-lbl { font-size: 10px; color: #5A5A58; margin-top: 2px; }
+
+    .strict-badge {
+      display: none; align-items: center; gap: 5px;
+      background: rgba(109,62,170,0.14); color: #9b6dd1;
+      border: 1px solid rgba(109,62,170,0.2);
+      border-radius: 6px; padding: 5px 10px; font-size: 11px;
+      margin-bottom: 10px;
+    }
+    .strict-badge.show { display: flex; }
+
+    /* ── Focus tab ── */
+    .field-label {
+      font-size: 10px; color: #5A5A58; text-transform: uppercase;
+      letter-spacing: 0.8px; margin-bottom: 8px;
+    }
+    .dur-row { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .dur-chip {
+      padding: 6px 11px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05); color: #A8A8A4;
+      cursor: pointer; font-size: 12px; transition: all 0.15s;
+    }
+    .dur-chip:hover { border-color: rgba(255,255,255,0.2); color: #EFEFEC; }
+    .dur-chip.sel { background: rgba(46,168,96,0.14); border-color: rgba(46,168,96,0.4); color: #2ea860; }
+    .custom-dur {
+      width: 52px; padding: 6px 8px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; color: #EFEFEC; font-size: 12px; text-align: center;
+    }
+    .custom-dur:focus { outline: none; border-color: rgba(46,168,96,0.4); }
+
+    .inp {
+      width: 100%; padding: 9px 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; color: #EFEFEC; font-size: 13px; margin-bottom: 14px;
+    }
+    .inp:focus { outline: none; border-color: rgba(46,168,96,0.4); }
+    .inp::placeholder { color: #5A5A58; }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .toggle-info .t-name { font-size: 13px; }
+    .toggle-info .t-desc { font-size: 11px; color: #5A5A58; margin-top: 2px; }
+    .sw { position: relative; width: 34px; height: 20px; cursor: pointer; flex-shrink: 0; }
+    .sw input { opacity: 0; width: 0; height: 0; }
+    .sl {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(255,255,255,0.1); border-radius: 20px; transition: 0.2s;
+    }
+    .sl:before {
+      content: ''; position: absolute;
+      width: 14px; height: 14px; left: 3px; bottom: 3px;
+      background: #A8A8A4; border-radius: 50%; transition: 0.2s;
+    }
+    .sw input:checked + .sl { background: #2ea860; }
+    .sw input:checked + .sl:before { transform: translateX(14px); background: #fff; }
+
+    .focus-active-note { text-align: center; padding: 20px 0; }
+
+    /* ── Sites tab ── */
+    .add-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .site-inp {
+      flex: 1; padding: 8px 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px; color: #EFEFEC; font-size: 12px;
+    }
+    .site-inp:focus { outline: none; border-color: rgba(46,168,96,0.4); }
+    .site-inp::placeholder { color: #5A5A58; }
+    .sites-list { max-height: 195px; overflow-y: auto; }
+    .site-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .site-row:last-child { border-bottom: none; }
+    .site-name { font-size: 12px; color: #A8A8A4; }
+
+    /* ── Stats tab ── */
+    .period-label { font-size: 10px; color: #5A5A58; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+    .stats-grid { display: flex; gap: 8px; margin-bottom: 16px; }
+    .stat-card { flex: 1; background: rgba(255,255,255,0.04); border-radius: 8px; padding: 10px 6px; text-align: center; }
+    .stat-card .sv { font-size: 22px; font-weight: 700; }
+    .stat-card .ss { font-size: 10px; color: #5A5A58; margin-top: 3px; }
+    .week-bars { display: flex; gap: 4px; margin-bottom: 4px; align-items: flex-end; height: 36px; }
+    .day-b { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+    .day-fill {
+      border-radius: 3px; background: rgba(255,255,255,0.08);
+      min-height: 3px; transition: height 0.3s;
+    }
+    .day-fill.has-data { background: #2ea860; }
+    .day-fill.today { background: #34c470; }
+    .week-labels { display: flex; gap: 4px; }
+    .day-lbl { flex: 1; font-size: 10px; color: #5A5A58; text-align: center; }
+    .day-lbl.today { color: #2ea860; }
+
+    /* ── Buttons ── */
+    .btn {
+      width: 100%; padding: 10px; border-radius: 8px; border: none;
+      cursor: pointer; font-size: 13px; font-weight: 500; transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn-green { background: #2ea860; color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #34c470; }
+    .btn-red { background: rgba(224,68,58,0.14); color: #e0443a; border: 1px solid rgba(224,68,58,0.2); }
+    .btn-red:hover:not(:disabled) { background: rgba(224,68,58,0.24); }
+    .btn-ghost { background: rgba(255,255,255,0.06); color: #A8A8A4; border: 1px solid rgba(255,255,255,0.1); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+    .btn-sm { width: auto; padding: 6px 14px; font-size: 12px; }
+    .icon-btn {
+      width: 24px; height: 24px; border: none; border-radius: 6px;
+      background: rgba(255,255,255,0.06); color: #5A5A58;
+      cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.15s;
+    }
+    .icon-btn:hover { color: #e0443a; background: rgba(224,68,58,0.12); }
+
+    .divider { height: 1px; background: rgba(255,255,255,0.06); margin: 12px 0; }
+    .mt-12 { margin-top: 12px; }
+    .mt-8 { margin-top: 8px; }
+    .note { font-size: 11px; color: #5A5A58; text-align: center; margin-top: 6px; }
+    .all-time-row { display: flex; justify-content: space-between; font-size: 12px; color: #5A5A58; }
+    .all-time-row span span { color: #EFEFEC; }
   </style>
 </head>
 <body>
+
+  <!-- Header -->
   <div class="header">
-    <span class="logo">🎯</span>
-    <h2>Boardly Focus</h2>
+    <div class="header-left">
+      <span class="logo">🎯</span>
+      <span class="app-name">Boardly Focus</span>
+    </div>
+    <div class="conn-badge">
+      <div class="conn-dot" id="conn-dot"></div>
+      <span id="conn-label">Not connected</span>
+    </div>
   </div>
 
-  <div id="focus-active" style="display:none">
-    <div class="status-card">
-      <div class="status-row">
-        <span style="font-size:13px; color:#A8A8A4">Focus Active</span>
-        <div class="status-dot active"></div>
-      </div>
-      <div class="timer-big" id="popup-timer">--:--</div>
-      <div class="task-label" id="popup-task"></div>
-    </div>
-    <div class="stats">
-      <div class="stat">
-        <div class="stat-val" id="popup-blocked">0</div>
-        <div class="stat-label">Blocked</div>
-      </div>
-      <div class="stat">
-        <div class="stat-val" id="popup-elapsed">0m</div>
-        <div class="stat-label">Elapsed</div>
-      </div>
-    </div>
-    <div id="strict-note" class="strict-note" style="display:none">🔒 Strict mode — cannot end early</div>
-    <button class="btn btn-end" id="end-btn" style="margin-top:12px">End Session</button>
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" data-tab="status">Status</div>
+    <div class="tab" data-tab="focus">Focus</div>
+    <div class="tab" data-tab="sites">Sites</div>
+    <div class="tab" data-tab="stats">Stats</div>
   </div>
 
-  <div id="focus-idle" style="display:none">
-    <div class="idle-text">No active focus session</div>
-    <button class="btn btn-open" id="open-btn">Open Boardly →</button>
+  <!-- Content -->
+  <div class="content">
+
+    <!-- STATUS TAB -->
+    <div class="tab-panel active" id="panel-status">
+      <div id="status-idle" class="idle-state">
+        <div class="idle-icon">😴</div>
+        <div class="idle-title">No active session</div>
+        <div class="idle-sub">Start a focus session to block<br>distracting sites and stay on track.</div>
+        <button class="btn btn-green" id="go-focus-btn">Start a Session →</button>
+      </div>
+      <div id="status-active" style="display:none">
+        <div class="session-header">
+          <span class="session-title">Focus Active</span>
+          <div class="active-dot"></div>
+        </div>
+        <div class="timer-card">
+          <div class="timer-big" id="s-timer">--:--</div>
+          <div class="timer-sub">Time Remaining</div>
+          <div id="s-task" class="task-chip" style="display:none"></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-num" id="s-blocked">0</div>
+            <div class="stat-lbl">Blocked</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="s-elapsed">0m</div>
+            <div class="stat-lbl">Elapsed</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="s-total">25m</div>
+            <div class="stat-lbl">Total</div>
+          </div>
+        </div>
+        <div class="strict-badge" id="strict-badge">🔒 Strict Mode — cannot end early</div>
+        <button class="btn btn-red" id="end-btn">End Session</button>
+      </div>
+    </div>
+
+    <!-- FOCUS TAB -->
+    <div class="tab-panel" id="panel-focus">
+      <div id="focus-form">
+        <div class="field-label">Duration</div>
+        <div class="dur-row">
+          <div class="dur-chip" data-mins="15">15m</div>
+          <div class="dur-chip sel" data-mins="25">25m</div>
+          <div class="dur-chip" data-mins="45">45m</div>
+          <div class="dur-chip" data-mins="60">60m</div>
+          <input class="custom-dur" id="custom-dur" type="number" min="1" max="480" placeholder="?m" title="Custom minutes">
+        </div>
+
+        <div class="field-label">Task Label (optional)</div>
+        <input class="inp" id="task-input" type="text" placeholder="What are you focusing on?">
+
+        <div class="field-label">Options</div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="t-name">Block distracting sites</div>
+            <div class="t-desc">Redirect blocked sites to focus page</div>
+          </div>
+          <label class="sw"><input type="checkbox" id="tog-sites" checked><span class="sl"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="t-name">Strict Mode</div>
+            <div class="t-desc">Cannot end session early</div>
+          </div>
+          <label class="sw"><input type="checkbox" id="tog-strict"><span class="sl"></span></label>
+        </div>
+
+        <button class="btn btn-green mt-12" id="start-btn">🚀 Start Focus Session</button>
+        <p class="note" id="focus-note"></p>
+      </div>
+      <div id="focus-running" class="focus-active-note" style="display:none">
+        <div style="font-size:28px; margin-bottom:8px;">🔥</div>
+        <div style="font-weight:600; margin-bottom:4px;">Session in progress</div>
+        <div style="color:#5A5A58; font-size:12px; margin-bottom:16px;">View timer in the Status tab</div>
+        <button class="btn btn-ghost" id="focus-go-status">View Status →</button>
+      </div>
+    </div>
+
+    <!-- SITES TAB -->
+    <div class="tab-panel" id="panel-sites">
+      <div class="add-row">
+        <input class="site-inp" id="site-inp" type="text" placeholder="e.g. reddit.com">
+        <button class="btn btn-green btn-sm" id="add-site-btn">Add</button>
+      </div>
+      <div class="sites-list" id="sites-list"></div>
+      <div class="divider"></div>
+      <button class="btn btn-ghost btn-sm" id="reset-sites-btn">Reset to defaults</button>
+    </div>
+
+    <!-- STATS TAB -->
+    <div class="tab-panel" id="panel-stats">
+      <div class="period-label">Today</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="sv" id="st-sess">0</div>
+          <div class="ss">Sessions</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="st-time">0m</div>
+          <div class="ss">Focused</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="st-blk">0</div>
+          <div class="ss">Blocked</div>
+        </div>
+      </div>
+      <div class="period-label">This Week</div>
+      <div class="week-bars" id="week-bars"></div>
+      <div class="week-labels" id="week-lbls"></div>
+      <div class="divider"></div>
+      <div class="all-time-row">
+        <span>All-time sessions: <span id="st-all-sess">0</span></span>
+        <span>Total focused: <span id="st-all-time">0m</span></span>
+      </div>
+    </div>
+
   </div>
 
   <script src="popup.js"></script>

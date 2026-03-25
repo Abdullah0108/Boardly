@@ -307,6 +307,27 @@ export default function AppShell() {
     return () => subscription.unsubscribe();
   }, [loadUserContext]);
 
+  /* ── Extension auto-connect: send user info when extension announces itself ── */
+  useEffect(() => {
+    if (!user) return;
+    const sendAuth = () => {
+      window.postMessage({
+        type: 'BOARDLY_AUTH',
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.user_metadata?.full_name || user.email,
+        }
+      }, '*');
+    };
+    // Send immediately in case extension already announced
+    sendAuth();
+    // Also send when extension announces (e.g. after reload)
+    const handler = (e) => { if (e.data?.type === 'BOARDLY_EXT_READY') sendAuth(); };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [user]);
+
   /* ── Customization CSS injection ── */
   useEffect(() => {
     const color = workspace?.settings?.accentColor;

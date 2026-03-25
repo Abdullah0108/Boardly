@@ -11,27 +11,31 @@ window.addEventListener('message', (event) => {
   if (!msg || typeof msg.type !== 'string') return;
 
   if (msg.type === 'BOARDLY_START_FOCUS') {
-    chrome.runtime.sendMessage({ type: 'START_FOCUS', payload: msg.payload })
-      .catch(() => {});
+    chrome.runtime.sendMessage({ type: 'START_FOCUS', payload: msg.payload }).catch(() => {});
   }
   if (msg.type === 'BOARDLY_END_FOCUS') {
-    chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: msg.reason || 'completed' })
-      .catch(() => {});
+    chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: msg.reason || 'completed' }).catch(() => {});
   }
   if (msg.type === 'BOARDLY_LOG_DISTRACTION') {
-    chrome.runtime.sendMessage({ type: 'LOG_DISTRACTION', domain: msg.domain })
-      .catch(() => {});
+    chrome.runtime.sendMessage({ type: 'LOG_DISTRACTION', domain: msg.domain }).catch(() => {});
+  }
+  // Auto-login: web app sends user info when extension is detected
+  if (msg.type === 'BOARDLY_AUTH') {
+    chrome.runtime.sendMessage({ type: 'BOARDLY_AUTH', user: msg.user }).catch(() => {});
   }
 });
 
-// 3. On load: log distraction attempt if focus is active on this domain
-(function() {
+// 3. Listen for messages FROM background → forward to web page (e.g. ext-started session)
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.type === 'EXT_START_FOCUS') {
+    window.postMessage({ type: 'BOARDLY_EXT_START_FOCUS', payload: msg.payload }, '*');
+  }
+});
+
+// 4. On load: push current focus state to page so it can sync
+(function () {
   chrome.runtime.sendMessage({ type: 'GET_STATE' }, (response) => {
-    if (chrome.runtime.lastError || !response?.focusState?.active) return;
-    const domain = location.hostname.replace('www.', '');
-    chrome.runtime.sendMessage({ type: 'LOG_DISTRACTION', domain })
-      .catch(() => {});
-    // Also tell page current state
+    if (chrome.runtime.lastError || !response) return;
     window.postMessage({ type: 'BOARDLY_STATE_UPDATE', focusState: response.focusState }, '*');
   });
 })();
