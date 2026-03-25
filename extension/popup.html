@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="app">
 
   <!-- ── LOADING ── -->
   <div id="loading-screen" class="loading-screen">
@@ -57,22 +58,36 @@
 
     <!-- Tabs -->
     <div class="tabs">
-      <button class="tab active" data-tab="capture">📸 Capture</button>
-      <button class="tab" data-tab="tasks">✅ Tasks</button>
-      <button class="tab" data-tab="journal">📓 Journal</button>
-      <button class="tab" data-tab="files">📁 Files</button>
-      <button class="tab" data-tab="focus">🎯 Focus</button>
+      <button class="tab active" data-tab="capture">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        Capture
+      </button>
+      <button class="tab" data-tab="tasks">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Tasks
+      </button>
+      <button class="tab" data-tab="journal">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Journal
+      </button>
+      <button class="tab" data-tab="files">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        Files
+      </button>
+      <button class="tab" data-tab="focus">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        Focus
+      </button>
     </div>
 
     <!-- ══════════ CAPTURE TAB ══════════ -->
     <div id="tab-capture" class="tab-panel form-body">
 
-      <!-- Screenshot area -->
       <div class="form-section">
         <div class="flabel">Screenshot <span class="hint">(optional — attach to any tab)</span></div>
         <div id="screenshot-area" class="screenshot-area">
           <div id="shot-placeholder" class="shot-ph">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
             <span>No screenshot captured yet</span>
           </div>
           <div id="screenshot-wrap" class="screenshot-wrap hidden">
@@ -81,21 +96,44 @@
           </div>
         </div>
         <div class="shot-btns">
-          <button id="capture-btn" class="btn-sm">📸 Capture Screen</button>
-          <button id="crop-btn"        class="btn-sm hidden">✂ Crop</button>
-          <button id="apply-crop-btn"  class="btn-sm hidden">✓ Apply</button>
-          <button id="cancel-crop-btn" class="btn-sm hidden">✕ Cancel</button>
-          <button id="clear-shot-btn"  class="btn-sm btn-danger-sm hidden">🗑 Clear</button>
+          <button id="capture-btn" class="btn-sm">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Capture
+          </button>
+          <button id="crop-btn" class="btn-sm hidden">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 2 6 8 2 8"/><polyline points="18 22 18 16 22 16"/><path d="M6 8C6 8 6 18 18 18"/><path d="M2 2l20 20"/></svg>
+            Crop
+          </button>
+          <button id="apply-crop-btn" class="btn-sm hidden">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Apply
+          </button>
+          <button id="cancel-crop-btn" class="btn-sm hidden">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            Cancel
+          </button>
+          <button id="clear-shot-btn" class="btn-sm btn-danger-sm hidden">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            Clear
+          </button>
         </div>
         <div id="capture-error" class="err-msg"></div>
       </div>
 
-      <!-- Quick save to files -->
       <div id="shot-quick-save" class="form-section hidden">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn-sm" id="shot-goto-task">✅ Attach to Task</button>
-          <button class="btn-sm" id="shot-goto-journal">📓 Add to Journal</button>
-          <button class="btn-sm" id="shot-save-files">📁 Save to Files</button>
+          <button class="btn-sm" id="shot-goto-task">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            Attach to Task
+          </button>
+          <button class="btn-sm" id="shot-goto-journal">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Add to Journal
+          </button>
+          <button class="btn-sm" id="shot-save-files">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Save to Files
+          </button>
         </div>
         <div id="shot-save-status" class="upload-status"></div>
       </div>
@@ -104,36 +142,40 @@
     <!-- ══════════ TASKS TAB ══════════ -->
     <div id="tab-tasks" class="tab-panel form-body hidden">
 
-      <!-- Sub-tab toggle -->
       <div class="form-section">
         <div style="display:flex;gap:6px;">
-          <button class="btn-sm task-mode-btn active" data-mode="todo">📝 My Task</button>
-          <button class="btn-sm task-mode-btn" data-mode="ticket">👤 Assign Ticket</button>
+          <button class="btn-sm task-mode-btn active" data-mode="todo">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            My Task
+          </button>
+          <button class="btn-sm task-mode-btn" data-mode="ticket">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Assign Ticket
+          </button>
         </div>
       </div>
 
-      <!-- Screenshot attachment -->
       <div class="form-section">
         <div class="flabel">Screenshot <span class="hint">(from Capture tab)</span></div>
         <div id="task-shot-preview" class="att-preview-strip"></div>
-        <button id="task-attach-shot" class="btn-sm btn-attach">📸 Attach screenshot</button>
+        <button id="task-attach-shot" class="btn-sm btn-attach">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Attach screenshot
+        </button>
         <div id="task-no-shot" class="upload-status" style="display:none">No screenshot — go to Capture tab first</div>
       </div>
 
-      <!-- Title -->
       <div class="form-section">
         <label class="flabel">Title <span class="req">*</span></label>
         <input id="task-title" type="text" class="finput" placeholder="Brief title…">
         <div id="task-title-err" class="ferr hidden">Title is required</div>
       </div>
 
-      <!-- Description -->
       <div class="form-section">
         <label class="flabel">Description</label>
         <textarea id="task-desc" class="finput ftextarea" rows="2" placeholder="Describe the task…"></textarea>
       </div>
 
-      <!-- Workspace -->
       <div class="form-section">
         <label class="flabel">Workspace <span class="req">*</span></label>
         <div class="custom-select">
@@ -147,7 +189,6 @@
         <div id="task-ws-err" class="ferr hidden">Select a workspace</div>
       </div>
 
-      <!-- Assign Ticket extras -->
       <div id="assign-extras" class="hidden">
         <div class="form-section">
           <label class="flabel">Team <span class="req">*</span></label>
@@ -191,7 +232,6 @@
         </div>
       </div>
 
-      <!-- Priority -->
       <div class="form-section">
         <div class="flabel">Priority</div>
         <div class="pri-row">
@@ -206,10 +246,9 @@
 
       <div class="form-footer">
         <button id="task-submit-btn" class="btn-primary">Create Task</button>
-        <div id="task-success" class="success-msg hidden">✓ Created successfully!</div>
+        <div id="task-success" class="success-msg hidden">Task created successfully</div>
       </div>
 
-      <!-- My open tasks list -->
       <div class="form-section" style="border-top:1px solid var(--border);padding-top:10px;margin-top:4px;">
         <div class="flabel">My Open Tasks</div>
         <div id="tasks-list">
@@ -221,27 +260,26 @@
     <!-- ══════════ JOURNAL TAB ══════════ -->
     <div id="tab-journal" class="tab-panel form-body hidden">
 
-      <!-- Screenshot section -->
       <div class="form-section">
         <div class="flabel">Screenshot <span class="hint">(from Capture tab)</span></div>
         <div id="journal-shot-preview" class="att-preview-strip"></div>
-        <button id="journal-attach-shot" class="btn-sm btn-attach">📸 Attach screenshot</button>
+        <button id="journal-attach-shot" class="btn-sm btn-attach">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Attach screenshot
+        </button>
       </div>
 
-      <!-- Title -->
       <div class="form-section">
         <label class="flabel">Title</label>
         <input id="journal-title" type="text" class="finput" placeholder="Entry title (optional)">
       </div>
 
-      <!-- Content -->
       <div class="form-section">
         <label class="flabel">Content <span class="req">*</span></label>
         <textarea id="journal-content" class="finput ftextarea" rows="5" placeholder="What's on your mind?"></textarea>
         <div id="journal-content-err" class="ferr hidden">Content is required</div>
       </div>
 
-      <!-- Workspace -->
       <div class="form-section">
         <label class="flabel">Workspace <span class="req">*</span></label>
         <div class="custom-select">
@@ -255,12 +293,11 @@
         <div id="journal-ws-err" class="ferr hidden">Select a workspace</div>
       </div>
 
-      <!-- File attachments -->
       <div class="form-section">
         <div class="flabel">Attachments <span class="hint">(images, PDF)</span></div>
         <div id="journal-att-strip" class="att-preview-strip"></div>
         <button id="journal-file-btn" class="btn-sm btn-attach">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
           Attach file
         </button>
         <input id="journal-file-inp" type="file" accept="image/*,.pdf,.doc,.docx,.txt" multiple style="display:none">
@@ -271,14 +308,13 @@
 
       <div class="form-footer">
         <button id="journal-submit-btn" class="btn-primary">Save to Journal</button>
-        <div id="journal-success" class="success-msg hidden">✓ Saved to journal!</div>
+        <div id="journal-success" class="success-msg hidden">Saved to journal</div>
       </div>
     </div>
 
     <!-- ══════════ FILES TAB ══════════ -->
     <div id="tab-files" class="tab-panel form-body hidden">
 
-      <!-- Workspace -->
       <div class="form-section">
         <label class="flabel">Workspace</label>
         <div class="custom-select">
@@ -291,16 +327,20 @@
         </div>
       </div>
 
-      <!-- Upload -->
       <div class="form-section">
         <div class="flabel">Upload</div>
         <input type="file" id="file-upload-inp" multiple style="display:none">
-        <button id="file-upload-btn" class="btn-sm btn-attach">📎 Choose files</button>
-        <button id="file-shot-btn" class="btn-sm btn-attach" style="margin-top:5px">📸 Upload screenshot from Capture tab</button>
+        <button id="file-upload-btn" class="btn-sm btn-attach">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          Choose files
+        </button>
+        <button id="file-shot-btn" class="btn-sm btn-attach" style="margin-top:5px">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Upload screenshot
+        </button>
         <div id="file-upload-status" class="upload-status"></div>
       </div>
 
-      <!-- Recent files -->
       <div class="form-section" style="padding-bottom:14px">
         <div class="flabel">Recent Files</div>
         <div id="files-list">
@@ -312,34 +352,40 @@
     <!-- ══════════ FOCUS TAB ══════════ -->
     <div id="tab-focus" class="tab-panel hidden">
 
-      <!-- Active session view -->
+      <!-- Active session -->
       <div id="focus-active-view" class="form-body hidden">
-        <div class="form-section" style="text-align:center;padding-top:18px;">
-          <div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;">
-            <div style="width:8px;height:8px;border-radius:50%;background:#2ea860;box-shadow:0 0 5px #2ea860;animation:fpulse 2s infinite;"></div>
-            <span style="font-size:12px;color:var(--text2)">Focus Session Active</span>
+        <div class="form-section" style="text-align:center;padding-top:20px;">
+          <div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:16px;">
+            <div style="width:7px;height:7px;border-radius:50%;background:#2ea860;box-shadow:0 0 6px #2ea860;animation:fpulse 2s infinite;"></div>
+            <span style="font-size:11px;color:var(--text2);font-weight:600;letter-spacing:.04em;text-transform:uppercase;">Focus Session Active</span>
           </div>
-          <div id="focus-timer" style="font-size:42px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:2px;">--:--</div>
-          <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-top:4px;">Time Remaining</div>
-          <div id="focus-task-label" style="display:none;margin-top:10px;background:var(--surface2);border-radius:7px;padding:5px 12px;font-size:12px;color:var(--text2);"></div>
+          <div id="focus-timer" style="font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:3px;line-height:1;">--:--</div>
+          <div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-top:6px;">Time Remaining</div>
+          <div id="focus-task-label" style="display:none;margin-top:12px;background:var(--surface2);border-radius:var(--r-pill);padding:5px 14px;font-size:12px;color:var(--text2);display:inline-block;"></div>
         </div>
-        <div style="display:flex;gap:8px;padding:10px 14px 0;">
-          <div style="flex:1;background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
-            <div id="focus-blocked" style="font-size:22px;font-weight:700;">0</div>
-            <div style="font-size:10px;color:var(--text3);margin-top:2px;">Blocked</div>
+
+        <div class="focus-stat-row">
+          <div class="focus-stat">
+            <div id="focus-blocked" class="focus-stat-val">0</div>
+            <div class="focus-stat-lbl">Blocked</div>
           </div>
-          <div style="flex:1;background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
-            <div id="focus-elapsed" style="font-size:22px;font-weight:700;">0m</div>
-            <div style="font-size:10px;color:var(--text3);margin-top:2px;">Elapsed</div>
+          <div class="focus-stat">
+            <div id="focus-elapsed" class="focus-stat-val">0m</div>
+            <div class="focus-stat-lbl">Elapsed</div>
           </div>
-          <div style="flex:1;background:var(--surface);border-radius:8px;padding:10px;text-align:center;">
-            <div id="focus-total" style="font-size:22px;font-weight:700;">25m</div>
-            <div style="font-size:10px;color:var(--text3);margin-top:2px;">Total</div>
+          <div class="focus-stat">
+            <div id="focus-total" class="focus-stat-val">25m</div>
+            <div class="focus-stat-lbl">Total</div>
           </div>
         </div>
-        <div id="focus-strict-note" style="display:none;margin:10px 14px 0;padding:6px 12px;background:rgba(109,62,170,.12);border:1px solid rgba(109,62,170,.2);border-radius:7px;font-size:11px;color:#9b6dd1;text-align:center;">🔒 Strict Mode — cannot end early</div>
+
+        <div id="focus-strict-note" style="display:none;margin:10px 14px 0;padding:8px 14px;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r-md);font-size:11px;color:var(--text2);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Strict Mode — cannot end early
+        </div>
+
         <div class="form-footer">
-          <button id="focus-end-btn" class="btn-primary" style="background:rgba(192,57,43,.14);color:#e0443a;border:1px solid rgba(192,57,43,.2);">End Session</button>
+          <button id="focus-end-btn" class="btn-primary" style="background:rgba(192,57,43,.12);color:#e0443a;border:1px solid rgba(192,57,43,.2);">End Session</button>
         </div>
       </div>
 
@@ -355,47 +401,63 @@
             <input class="dur-custom" id="focus-custom-dur" type="number" min="1" max="480" placeholder="?m">
           </div>
         </div>
+
         <div class="form-section">
           <label class="flabel">Task Label <span class="hint">(optional)</span></label>
           <input id="focus-task-input" type="text" class="finput" placeholder="What are you focusing on?">
         </div>
+
         <div class="form-section">
           <div class="flabel">Options</div>
           <div class="toggle-row">
             <div>
-              <div style="font-size:13px;">Block distracting sites</div>
-              <div style="font-size:11px;color:var(--text3);margin-top:1px;">Redirect blocked sites to focus page</div>
+              <div style="font-size:12.5px;font-weight:500;">Block distracting sites</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px;">Redirect blocked sites to focus page</div>
             </div>
             <label class="tgl"><input type="checkbox" id="focus-tog-sites" checked><span class="tgl-sl"></span></label>
           </div>
-          <div class="toggle-row" style="margin-top:8px;">
+          <div class="toggle-row" style="margin-top:6px;">
             <div>
-              <div style="font-size:13px;">Strict Mode</div>
-              <div style="font-size:11px;color:var(--text3);margin-top:1px;">Cannot end session early</div>
+              <div style="font-size:12.5px;font-weight:500;">Strict Mode</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px;">Cannot end session early</div>
             </div>
             <label class="tgl"><input type="checkbox" id="focus-tog-strict"><span class="tgl-sl"></span></label>
           </div>
         </div>
+
         <div class="form-section">
           <div class="flabel">Blocked Sites</div>
           <div id="focus-sites-preview" style="font-size:11px;color:var(--text3);margin-bottom:6px;"></div>
-          <button class="btn-sm" id="focus-manage-sites">⚙ Manage Sites</button>
+          <button class="btn-sm" id="focus-manage-sites">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Manage Sites
+          </button>
         </div>
+
         <div class="form-footer">
-          <button id="focus-start-btn" class="btn-primary">🚀 Start Focus Session</button>
+          <button id="focus-start-btn" class="btn-primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Start Focus Session
+          </button>
         </div>
       </div>
 
       <!-- Sites manager -->
       <div id="focus-sites-manager" class="form-body hidden">
-        <div class="form-section" style="padding-top:10px;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-            <button class="btn-sm" id="focus-sites-back">← Back</button>
+        <div class="form-section" style="padding-top:12px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+            <button class="btn-sm" id="focus-sites-back">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+              Back
+            </button>
             <span class="flabel" style="margin:0;">Blocked Sites</span>
           </div>
           <div style="display:flex;gap:6px;margin-bottom:10px;">
-            <input id="sites-add-inp" class="finput" placeholder="e.g. reddit.com" style="font-size:12px;padding:7px 10px;">
-            <button class="btn-sm" id="sites-add-btn" style="flex-shrink:0;">Add</button>
+            <input id="sites-add-inp" class="finput" placeholder="e.g. reddit.com" style="font-size:12px;padding:8px 12px;">
+            <button class="btn-sm" id="sites-add-btn" style="flex-shrink:0;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Add
+            </button>
           </div>
           <div id="sites-list-ext" style="max-height:180px;overflow-y:auto;"></div>
           <button class="btn-sm" id="sites-reset-btn" style="margin-top:8px;width:100%;justify-content:center;">Reset to defaults</button>
@@ -405,7 +467,9 @@
 
   </div><!-- /main-screen -->
 
-  <script src="config.js"></script>
-  <script src="popup.js"></script>
+</div><!-- /app -->
+
+<script src="config.js"></script>
+<script src="popup.js"></script>
 </body>
 </html>
