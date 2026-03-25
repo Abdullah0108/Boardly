@@ -31,12 +31,12 @@
 
 html {
   width: 392px;
-  background: transparent;
+  background: #090909;
 }
 
 body {
   width: 392px;
-  background: transparent;
+  background: #090909;
   color: var(--text);
   font-family: var(--sans);
   font-size: 13px;
