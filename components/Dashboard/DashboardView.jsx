@@ -6,6 +6,159 @@ import Avatar from '@/components/Avatar';
 import { fmtD, COLS } from '@/lib/constants';
 import { fmtMinutes } from '@/components/TimeTracker/TimerButton';
 
+/* ─────────────────────────────────────────────────────────────
+   Focus Stats Tab
+───────────────────────────────────────────────────────────── */
+function FocusTab({ workspaceId, userId }) {
+  const [sessions, setSessions] = useState([]);
+  const [loading,  setLoading]  = useState(true);
+
+  useEffect(() => {
+    if (!workspaceId || !userId) return;
+    setLoading(true);
+    const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+    supabase
+      .from('focus_sessions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', userId)
+      .gte('created_at', weekAgo.toISOString())
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        setSessions(data ?? []);
+        setLoading(false);
+      });
+  }, [workspaceId, userId]);
+
+  if (loading) {
+    return (
+      <div className="dash-loading"><div className="spinner" /> Loading focus data…</div>
+    );
+  }
+
+  const completed    = sessions.filter((s) => s.status === 'completed');
+  const interrupted  = sessions.filter((s) => s.status === 'interrupted');
+  const totalMinutes = completed.reduce((sum, s) => sum + (s.actual_duration || s.planned_duration || 0), 0);
+
+  // Today's streak: completed sessions today
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayStreak = sessions.filter(
+    (s) => s.status === 'completed' && new Date(s.created_at) >= todayStart
+  ).length;
+
+  // Top distractions blocked — aggregate distractions_blocked counts
+  const totalBlocked = sessions.reduce((sum, s) => sum + (s.distractions_blocked || 0), 0);
+
+  // Daily focus time (last 7 days)
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() - (6 - i) * 864e5);
+    return {
+      date:  d.toISOString().slice(0, 10),
+      label: d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3),
+    };
+  });
+  const dailyMins = days.map(({ date, label }) => ({
+    label,
+    value: sessions
+      .filter((s) => s.status === 'completed' && s.created_at?.slice(0, 10) === date)
+      .reduce((sum, s) => sum + (s.actual_duration || s.planned_duration || 0), 0),
+  }));
+  const maxMins = Math.max(...dailyMins.map((d) => d.value), 1);
+
+  return (
+    <div className="dash-grid">
+      {/* Summary stats */}
+      <Widget title="Focus This Week" span={2}>
+        <div className="dash-stat-row">
+          <Stat label="Total Focus Time" value={`${totalMinutes}m`} color="var(--accent)" />
+          <Stat label="Sessions Completed" value={completed.length} color="#22c55e" />
+          <Stat label="Interrupted" value={interrupted.length} color={interrupted.length > 0 ? '#ef4444' : undefined} />
+          <Stat label="Distractions Blocked" value={totalBlocked} color="#8b5cf6" />
+          <Stat label="Today's Streak" value={`${todayStreak} session${todayStreak !== 1 ? 's' : ''}`} color="#f59e0b" />
+        </div>
+      </Widget>
+
+      {/* Daily bar chart */}
+      <Widget title="Daily Focus Time (7 days)">
+        {dailyMins.every((d) => d.value === 0) ? (
+          <div className="dash-empty">No focus sessions in the last 7 days.</div>
+        ) : (
+          <div className="dash-bar-chart" style={{ height: 80 }}>
+            {dailyMins.map((d, i) => (
+              <div key={i} className="dash-bar-col">
+                <div
+                  className="dash-bar-fill"
+                  style={{
+                    height: `${(d.value / maxMins) * 100}%`,
+                    background: 'var(--accent)',
+                    opacity: d.value === 0 ? 0.15 : 0.85,
+                  }}
+                  title={`${d.label}: ${d.value}m`}
+                />
+                <div className="dash-bar-col-label">{d.label}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Widget>
+
+      {/* Session list */}
+      <Widget title="Recent Sessions">
+        {sessions.length === 0 ? (
+          <div className="dash-empty">No focus sessions yet. Start your first one!</div>
+        ) : (
+          <div className="dash-entry-list">
+            {sessions.slice(0, 8).map((s) => (
+              <div key={s.id} className="dash-entry-row">
+                <span className="dash-entry-date">{new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                <span className="dash-entry-desc" style={{ flex: 1 }}>
+                  {s.task_label || 'Focus session'}
+                </span>
+                <span className="dash-entry-dur">{s.actual_duration || s.planned_duration}m</span>
+                <span style={{
+                  fontSize: 10, padding: '2px 7px', borderRadius: 10, fontWeight: 500,
+                  background: s.status === 'completed' ? 'rgba(34,197,94,0.12)' : s.status === 'interrupted' ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.12)',
+                  color: s.status === 'completed' ? '#22c55e' : s.status === 'interrupted' ? '#ef4444' : '#818cf8',
+                }}>
+                  {s.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Widget>
+
+      {/* Completion rate */}
+      <Widget title="Completion Rate">
+        {sessions.length === 0 ? (
+          <div className="dash-empty">No sessions yet.</div>
+        ) : (
+          <div style={{ textAlign: 'center', padding: '16px 0' }}>
+            <div style={{ fontSize: 48, fontWeight: 800, color: 'var(--text)', lineHeight: 1 }}>
+              {sessions.length > 0 ? Math.round((completed.length / sessions.length) * 100) : 0}%
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>
+              {completed.length} of {sessions.length} sessions completed
+            </div>
+            <div style={{
+              marginTop: 14, height: 8, borderRadius: 8,
+              background: 'var(--surface2)', overflow: 'hidden',
+            }}>
+              <div style={{
+                height: '100%',
+                width: `${sessions.length > 0 ? (completed.length / sessions.length) * 100 : 0}%`,
+                background: 'var(--accent)',
+                borderRadius: 8,
+                transition: 'width .6s ease',
+              }} />
+            </div>
+          </div>
+        )}
+      </Widget>
+    </div>
+  );
+}
+
 /* ─────────────────────────────────────────
    Pure CSS bar chart — no library
 ───────────────────────────────────────── */
@@ -661,6 +814,7 @@ export default function DashboardView({
     { id: 'personal', label: 'My Overview' },
     { id: 'team',     label: 'Team' },
     { id: 'board',    label: 'Board' },
+    { id: 'focus',    label: 'Focus Stats' },
     ...(member?.is_founder ? [{ id: 'manager', label: 'Manager' }] : []),
   ];
 
@@ -729,6 +883,12 @@ export default function DashboardView({
             allTickets={allTickets}
             allTeams={allTeams}
             allMembers={allMembers}
+          />
+        )}
+        {tab === 'focus' && (
+          <FocusTab
+            workspaceId={workspaceId}
+            userId={userId}
           />
         )}
         {tab === 'manager' && member?.is_founder && (

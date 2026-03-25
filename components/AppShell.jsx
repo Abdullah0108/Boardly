@@ -21,6 +21,7 @@ import WikiView          from '@/components/wiki/WikiView';
 import TimeTrackerView  from '@/components/TimeTracker/TimeTrackerView';
 import CalendarView     from '@/components/Calendar/CalendarView';
 import DashboardView    from '@/components/Dashboard/DashboardView';
+import FocusMode         from '@/components/FocusMode';
 import Toast             from '@/components/Toast';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
 import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
@@ -76,7 +77,7 @@ async function joinViaToken(token, u) {
 /* ─────────────────────────────────────────────────────────────
    Main AppShell
 ───────────────────────────────────────────────────────────── */
-const VALID_VIEWS = ['board', 'todos', 'journal', 'chat', 'files', 'wiki', 'time', 'calendar', 'dashboard'];
+const VALID_VIEWS = ['board', 'todos', 'journal', 'chat', 'files', 'wiki', 'time', 'calendar', 'dashboard', 'focus'];
 
 export default function AppShell() {
   const router        = useRouter();
@@ -127,6 +128,10 @@ export default function AppShell() {
   const [timeEntries,   setTimeEntries]   = useState([]);
   const [timeLoading,   setTimeLoading]   = useState(false);
   const [timerElapsed,  setTimerElapsed]  = useState(0);     // seconds, for global indicator
+
+  // ── Focus Mode state
+  const [focusSession,    setFocusSession]    = useState(null);   // active session or null
+  const [memberFocusMap,  setMemberFocusMap]  = useState({});     // { [user_id]: { active, end_time } }
 
   // Auto-collapse main sidebar for views that have their own secondary sidebar
   const DUAL_SIDEBAR_VIEWS = ['chat', 'files', 'wiki'];
@@ -489,6 +494,27 @@ export default function AppShell() {
     }));
     await supabase.from('notifications').insert(rows);
   }, [allMembers, user, activeWsId, member]);
+
+  /* ── Focus Mode: subscribe to workspace focus presence events ── */
+  useEffect(() => {
+    if (!activeWsId) return;
+    const ch = supabase
+      .channel('focus:' + activeWsId)
+      .on('broadcast', { event: 'focus_started' }, ({ payload }) => {
+        setMemberFocusMap((prev) => ({
+          ...prev,
+          [payload.user_id]: { active: true, end_time: payload.end_time },
+        }));
+      })
+      .on('broadcast', { event: 'focus_ended' }, ({ payload }) => {
+        setMemberFocusMap((prev) => ({
+          ...prev,
+          [payload.user_id]: { active: false },
+        }));
+      })
+      .subscribe();
+    return () => supabase.removeChannel(ch);
+  }, [activeWsId]);
 
   /* ── Time Tracking: load entries + active timer on workspace change ── */
   useEffect(() => {
@@ -1022,6 +1048,7 @@ export default function AppShell() {
         setView={handleSetView}
         chatUnread={chatUnread}
         activeTimer={activeTimer}
+        focusSession={focusSession}
       />
 
       <div className="main">
@@ -1041,7 +1068,7 @@ export default function AppShell() {
             </button>
           )}
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : view === 'calendar' ? 'Calendar' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : view === 'calendar' ? 'Calendar' : view === 'focus' ? 'Focus' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -1123,7 +1150,15 @@ export default function AppShell() {
         )}
 
         {/* ── Main content ── */}
-        {view === 'calendar' ? (
+        {view === 'focus' ? (
+          <FocusMode
+            user={user}
+            workspaceId={activeWsId}
+            workspaceName={workspace?.name}
+            tickets={tickets}
+            onClose={() => handleSetView('dashboard')}
+          />
+        ) : view === 'calendar' ? (
           <CalendarView
             workspaceId={activeWsId}
             userId={user?.id}

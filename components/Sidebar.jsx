@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -29,6 +29,7 @@ export default function Sidebar({
   setView,
   chatUnread,
   activeTimer,
+  focusSession,
 }) {
   const isDark = member?.settings?.theme === 'dark';
   const totalUnread = Object.values(chatUnread || {}).reduce((s, n) => s + n, 0);
@@ -156,6 +157,22 @@ export default function Sidebar({
           onClick={() => { setView('calendar'); onClose(); }}
         >
           <IconCalendar size={14} /> Calendar
+        </button>
+        <button
+          className={`nav-btn${view === 'focus' ? ' active' : ''}`}
+          onClick={() => { setView('focus'); onClose(); }}
+          style={{ position: 'relative' }}
+        >
+          <IconFocus size={14} /> Focus
+          {focusSession && (
+            <span style={{
+              marginLeft: 'auto',
+              width: 7, height: 7, borderRadius: '50%',
+              background: 'var(--green)',
+              animation: 'tt-dot-pulse 1.4s ease-in-out infinite',
+              flexShrink: 0,
+            }} />
+          )}
         </button>
       </nav>
 

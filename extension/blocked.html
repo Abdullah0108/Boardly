@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Blocked — Boardly Focus</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0A0A0A;
+      color: #EFEFEC;
+      font-family: -apple-system, 'Geist', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+    .icon { font-size: 48px; }
+    h1 { font-size: 22px; font-weight: 600; }
+    p { color: #A8A8A4; font-size: 15px; text-align: center; max-width: 360px; line-height: 1.5; }
+    .timer-wrap {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 16px 32px;
+      text-align: center;
+    }
+    .timer-label { font-size: 12px; color: #5A5A58; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; }
+    .timer { font-size: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .domain {
+      background: rgba(192,57,43,0.12);
+      color: #e0443a;
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 13px;
+    }
+    .btn {
+      padding: 10px 24px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .btn-break {
+      background: rgba(255,255,255,0.08);
+      color: #A8A8A4;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-break:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    .back-link {
+      color: #5A5A58;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .strict-badge {
+      background: rgba(109,62,170,0.15);
+      color: #9b6dd1;
+      border: 1px solid rgba(109,62,170,0.2);
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="icon">🎯</div>
+  <h1>You're in Focus Mode</h1>
+  <p>This site is blocked to help you stay on track. You're doing great.</p>
+
+  <div id="domain-badge" class="domain" style="display:none"></div>
+
+  <div class="timer-wrap">
+    <div class="timer-label">Time remaining</div>
+    <div class="timer" id="timer">--:--</div>
+  </div>
+
+  <div id="task-label" style="color: #A8A8A4; font-size: 14px; display: none;"></div>
+
+  <div id="strict-badge" class="strict-badge" style="display:none">🔒 Strict Mode</div>
+
+  <button class="btn btn-break" id="breakBtn" onclick="breakFocus()">
+    Break Focus
+  </button>
+
+  <span class="back-link" onclick="history.back()">← Go back</span>
+
+  <script>
+    let focusState = null;
+
+    function updateTimer() {
+      if (!focusState || !focusState.endTime) return;
+      const remaining = Math.max(0, new Date(focusState.endTime) - Date.now());
+      const mins = Math.floor(remaining / 60000);
+      const secs = Math.floor((remaining % 60000) / 1000);
+      document.getElementById('timer').textContent =
+        String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0');
+      if (remaining === 0) clearInterval(timerInterval);
+    }
+
+    let timerInterval;
+
+    chrome.runtime.sendMessage({ type: 'GET_STATE' }, (response) => {
+      if (!response) return;
+      focusState = response.focusState;
+
+      if (focusState.taskLabel) {
+        const el = document.getElementById('task-label');
+        el.textContent = '📋 ' + focusState.taskLabel;
+        el.style.display = 'block';
+      }
+
+      if (focusState.strictMode) {
+        document.getElementById('strict-badge').style.display = 'block';
+        document.getElementById('breakBtn').disabled = true;
+        document.getElementById('breakBtn').title = 'Strict mode is enabled';
+      }
+
+      const referrer = new URL(location.href);
+      const blocked = referrer.searchParams.get('blocked') || 'this site';
+      const domainEl = document.getElementById('domain-badge');
+      domainEl.textContent = blocked;
+      domainEl.style.display = 'block';
+
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+    });
+
+    function breakFocus() {
+      if (focusState && focusState.strictMode) return;
+      const confirmed = confirm('Are you sure you want to break your focus session?');
+      if (confirmed) {
+        chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: 'user_break' });
+        history.back();
+      }
+    }
+  </script>
+</body>
+</html>
