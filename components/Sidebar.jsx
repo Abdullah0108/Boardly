@@ -42,17 +42,6 @@ export default function Sidebar({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {/* Logo */}
-      <div className="sidebar-logo">
-        <div className="logo-mark">
-          <OrbitLogo size={14} />
-        </div>
-        <div>
-          <div className="logo-text">Bordly</div>
-          <div className="logo-sub">board</div>
-        </div>
-      </div>
-
       {/* Org switcher — always visible, shows all orgs */}
       <OrgSwitcher
         memberships={memberships}

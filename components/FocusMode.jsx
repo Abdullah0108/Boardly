@@ -186,6 +186,10 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
   const [strictMode, setStrictMode]       = useState(false);
   const [showSites, setShowSites]         = useState(false);
   const [blockedSites, setBlockedSites]   = useState(DEFAULT_BLOCKED_SITES);
+  const [blockApps, setBlockApps]         = useState(false);
+  const [blockedApps, setBlockedApps]     = useState(['discord.exe', 'spotify.exe', 'steam.exe']);
+  const [showApps, setShowApps]           = useState(false);
+  const [newApp, setNewApp]               = useState('');
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [loading, setLoading]             = useState(false);
 
@@ -272,12 +276,19 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
       payload: {
         user_id: user.id,
         session_id: session.id,
+        endTime,
         end_time: endTime,
+        strictMode,
         strict_mode: strictMode,
         blocked_sites: blockSites ? blockedSites : [],
+        blockedApps: blockApps ? blockedApps : [],
+        silenceNotifications: silenceNotifs,
         silence_notifications: silenceNotifs,
         task_label: selectedTicket?.title || null,
+        taskLabel: selectedTicket?.title || null,
         planned_duration: effectiveDuration,
+        plannedDuration: effectiveDuration,
+        sessionId: session.id,
       },
     }).catch(() => {});
 
@@ -290,6 +301,7 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
           endTime,
           strictMode,
           blockedSites: blockSites ? blockedSites : [],
+          blockedApps: blockApps ? blockedApps : [],
           taskLabel: selectedTicket?.title || null,
           plannedDuration: effectiveDuration,
         }
@@ -491,6 +503,62 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
         {showSites && (
           <BlockedSitesPanel sites={blockedSites} onChange={setBlockedSites} />
         )}
+
+        {/* Block desktop apps (requires Boardly desktop app) */}
+        <div style={{ marginTop: 16, padding: '14px 16px', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>Block desktop apps</div>
+              <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 1 }}>Requires Boardly desktop app running</div>
+            </div>
+            <button onClick={() => setBlockApps((v) => !v)} style={toggleStyle(blockApps)} aria-label="Block desktop apps">
+              <div style={thumbStyle(blockApps)} />
+            </button>
+          </div>
+
+          {blockApps && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {blockedApps.map((a) => (
+                  <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 20, background: 'var(--surface3)', border: '1px solid var(--border)', fontSize: 11, color: 'var(--text)', fontFamily: 'var(--mono)' }}>
+                    {a}
+                    <button onClick={() => setBlockedApps((prev) => prev.filter((x) => x !== a))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', padding: 0, lineHeight: 1, display: 'flex', alignItems: 'center' }}>
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  value={newApp}
+                  onChange={(e) => setNewApp(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    let val = newApp.trim().toLowerCase();
+                    if (!val) return;
+                    if (!val.endsWith('.exe')) val += '.exe';
+                    if (!blockedApps.includes(val)) setBlockedApps((prev) => [...prev, val]);
+                    setNewApp('');
+                  }}
+                  placeholder="e.g. discord.exe"
+                  style={{ flex: 1, padding: '6px 10px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)', fontSize: 12, outline: 'none', fontFamily: 'var(--mono)' }}
+                />
+                <button
+                  onClick={() => {
+                    let val = newApp.trim().toLowerCase();
+                    if (!val) return;
+                    if (!val.endsWith('.exe')) val += '.exe';
+                    if (!blockedApps.includes(val)) setBlockedApps((prev) => [...prev, val]);
+                    setNewApp('');
+                  }}
+                  style={{ padding: '6px 12px', borderRadius: 7, background: 'var(--surface3)', border: '1px solid var(--border)', color: 'var(--text)', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Info banner */}
         <div style={{
