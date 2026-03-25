@@ -19,9 +19,9 @@ window.addEventListener('message', (event) => {
   if (msg.type === 'BOARDLY_LOG_DISTRACTION') {
     chrome.runtime.sendMessage({ type: 'LOG_DISTRACTION', domain: msg.domain }).catch(() => {});
   }
-  // Auto-login: web app sends user info when extension is detected
+  // Auto-login: web app sends session when extension is detected
   if (msg.type === 'BOARDLY_AUTH') {
-    chrome.runtime.sendMessage({ type: 'BOARDLY_AUTH', user: msg.user }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'BOARDLY_AUTH', user: msg.user, session: msg.session }).catch(() => {});
   }
 });
 

@@ -307,26 +307,27 @@ export default function AppShell() {
     return () => subscription.unsubscribe();
   }, [loadUserContext]);
 
-  /* ── Extension auto-connect: send user info when extension announces itself ── */
+  /* ── Extension auto-connect: send full session when extension announces itself ── */
   useEffect(() => {
     if (!user) return;
-    const sendAuth = () => {
+    const sendAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
       window.postMessage({
         type: 'BOARDLY_AUTH',
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.user_metadata?.full_name || user.email,
+        user: { id: user.id, email: user.email },
+        session: {
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+          workspace_id: activeWsId,
         }
       }, '*');
     };
-    // Send immediately in case extension already announced
     sendAuth();
-    // Also send when extension announces (e.g. after reload)
     const handler = (e) => { if (e.data?.type === 'BOARDLY_EXT_READY') sendAuth(); };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [user]);
+  }, [user, activeWsId]);
 
   /* ── Customization CSS injection ── */
   useEffect(() => {

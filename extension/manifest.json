@@ -1,15 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Boardly Focus",
-  "version": "1.0.0",
-  "description": "Block distracting websites during Boardly Focus Mode sessions",
+  "name": "Boardly",
+  "version": "2.0.0",
+  "description": "Capture screenshots, add tasks, write journal entries, upload files, and run Focus Mode — all from any tab.",
   "permissions": [
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess",
     "storage",
     "alarms",
     "notifications",
-    "tabs"
+    "tabs",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": ["<all_urls>"],
   "background": {
@@ -42,7 +44,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["blocked.html", "blocked.js", "popup.js", "icons/*"],
+      "resources": ["blocked.html", "blocked.js", "icons/*"],
       "matches": ["<all_urls>"]
     }
   ]

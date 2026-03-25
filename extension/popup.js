@@ -1,239 +1,907 @@
-let focusState = null;
-let timerInterval = null;
-let selectedDuration = 25;
-let customSites = [];
+// ─── State ────────────────────────────────────────────────────────────────────
+let session     = null;   // { access_token, user: { id, email } }
+let memberships = [];     // [{ workspace_id, workspace: { id, name } }]
+let teams       = [];
+let allMembers  = [];
+let activeWsId  = null;   // currently selected workspace per tab
 
-// ── Boot ──────────────────────────────────────────────────────────────────────
-document.addEventListener('DOMContentLoaded', () => {
+let screenshot  = null;   // raw captured dataUrl
+let croppedShot = null;   // after crop
+let cropMode    = false;
+let cropStart   = null;
+let cropEnd     = null;
+let isDragging  = false;
+
+let taskMode     = 'todo';  // 'todo' | 'ticket'
+let taskPriority = 'none';
+let taskShotAtt  = null;    // { dataUrl, name }
+let journalAtts  = [];      // [{ url, name, type }] — uploaded URLs
+let journalShotAtt = null;
+
+let focusDuration = 25;
+let focusState    = null;
+let focusTimerInt = null;
+let blockedSites  = null;
+
+const SB_URL = ORBIT_CONFIG.supabaseUrl;
+const SB_KEY = ORBIT_CONFIG.supabaseKey;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const show = id => $(`${id}`)?.classList.remove('hidden');
+const hide = id => $(`${id}`)?.classList.add('hidden');
+
+function showScreen(name) {
+  ['loading-screen','login-screen','main-screen'].forEach(s =>
+    $(s).classList.toggle('hidden', s !== name)
+  );
+}
+
+// ─── API ──────────────────────────────────────────────────────────────────────
+const api = {
+  headers(tok) {
+    return {
+      'apikey':        SB_KEY,
+      'Authorization': `Bearer ${tok || SB_KEY}`,
+      'Content-Type':  'application/json',
+    };
+  },
+  async get(path) {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: this.headers(session?.access_token) });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  },
+  async post(path, body) {
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+      method: 'POST',
+      headers: { ...this.headers(session?.access_token), 'Prefer': 'return=representation' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  },
+  async signIn(email, password) {
+    const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': SB_KEY },
+      body: JSON.stringify({ email, password }),
+    });
+    return r.json();
+  },
+  async upload(bucket, dataUrlOrBlob, userId, ext = 'png', mime = 'image/png') {
+    let blob;
+    if (typeof dataUrlOrBlob === 'string') {
+      const b64 = dataUrlOrBlob.split(',')[1];
+      const bin = atob(b64);
+      const buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      blob = new Blob([buf], { type: mime });
+    } else {
+      blob = dataUrlOrBlob;
+      mime = blob.type || mime;
+    }
+    const path = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+    const r = await fetch(`${SB_URL}/storage/v1/object/${bucket}/${path}`, {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${session.access_token}`, 'Content-Type': mime },
+      body: blob,
+    });
+    if (!r.ok) throw new Error('Upload failed');
+    return `${SB_URL}/storage/v1/object/public/${bucket}/${path}`;
+  },
+};
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wire all static events first
+  wireLogin();
   wireTabs();
-  wireStatusTab();
+  wireCaptureTab();
+  wireTasksTab();
+  wireJournalTab();
+  wireFilesTab();
   wireFocusTab();
-  wireSitesTab();
+  document.addEventListener('click', closeAllDropdowns);
 
-  loadConnectionStatus();
-  loadSites();
-  loadStats();
-  loadState();
+  // 1. Check stored session
+  const stored = await chrome.storage.local.get(['boardlySession', 'boardlyAuth', 'customSites']);
+  blockedSites = stored.customSites || defaultSites();
+
+  const savedSess = stored.boardlySession || stored.boardlyAuth;
+  if (savedSess?.access_token && savedSess?.user) {
+    session = { access_token: savedSess.access_token, user: savedSess.user };
+    try {
+      await loadUserData();
+      showMain();
+      return;
+    } catch {
+      await chrome.storage.local.remove(['boardlySession', 'boardlyAuth']);
+      session = null;
+    }
+  }
+
+  // 2. Try to auto-detect from open Boardly tab (localStorage)
+  const webSess = await tryGetSessionFromWebApp();
+  if (webSess) {
+    session = webSess;
+    await chrome.storage.local.set({ boardlySession: session });
+    try {
+      await loadUserData();
+      showMain();
+      return;
+    } catch {
+      session = null;
+    }
+  }
+
+  showScreen('login-screen');
 });
 
-// ── State ─────────────────────────────────────────────────────────────────────
-function loadState() {
-  chrome.runtime.sendMessage({ type: 'GET_STATE' }, (response) => {
-    if (chrome.runtime.lastError) { showIdle(); return; }
-    focusState = response?.focusState;
-    const isActive = focusState?.active && new Date(focusState.endTime) > new Date();
-    if (isActive) showActive(); else showIdle();
+async function tryGetSessionFromWebApp() {
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tabs[0]?.id) return null;
+    const results = await chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      func: () => {
+        const key = Object.keys(localStorage).find(k => k.includes('-auth-token'));
+        if (!key) return null;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key));
+          if (parsed?.access_token && parsed?.user) return { access_token: parsed.access_token, user: parsed.user };
+        } catch {}
+        return null;
+      },
+    });
+    return results?.[0]?.result ?? null;
+  } catch { return null; }
+}
+
+async function loadUserData() {
+  const mems = await api.get(`members?user_id=eq.${session.user.id}&select=*,workspace:workspaces(id,name)`);
+  memberships = Array.isArray(mems) ? mems : [];
+  if (memberships.length > 0) {
+    activeWsId = memberships[0].workspace?.id ?? null;
+  }
+  buildAllWorkspaceDropdowns();
+  if (activeWsId) await loadWorkspaceData(activeWsId);
+}
+
+async function loadWorkspaceData(wsId) {
+  const [t, m] = await Promise.all([
+    api.get(`teams?workspace_id=eq.${wsId}&order=name.asc`),
+    api.get(`members?workspace_id=eq.${wsId}`),
+  ]);
+  teams = Array.isArray(t) ? t : [];
+  allMembers = Array.isArray(m) ? m : [];
+  buildTeamDropdown();
+  loadMyTasks();
+  loadFiles();
+}
+
+function showMain() {
+  showScreen('main-screen');
+  $('user-email').textContent = session.user.email || '';
+  loadFocusState();
+  renderSitesPreview();
+}
+
+// ─── Login / Logout ───────────────────────────────────────────────────────────
+function wireLogin() {
+  $('sign-in-btn').addEventListener('click', doSignIn);
+  $('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') doSignIn(); });
+  $('sign-out-btn').addEventListener('click', doSignOut);
+}
+
+async function doSignIn() {
+  const email = $('login-email').value.trim();
+  const pwd   = $('login-password').value;
+  if (!email || !pwd) { $('login-error').textContent = 'Email and password required.'; return; }
+  $('login-error').textContent = '';
+  $('sign-in-btn').disabled = true; $('sign-in-btn').textContent = 'Signing in…';
+  const data = await api.signIn(email, pwd);
+  $('sign-in-btn').disabled = false; $('sign-in-btn').textContent = 'Sign In';
+  if (!data.access_token) {
+    $('login-error').textContent = data.error_description || data.message || 'Sign in failed';
+    return;
+  }
+  session = { access_token: data.access_token, user: data.user };
+  await chrome.storage.local.set({ boardlySession: session });
+  await loadUserData();
+  showMain();
+}
+
+async function doSignOut() {
+  await chrome.storage.local.remove(['boardlySession', 'boardlyAuth']);
+  session = null; memberships = []; teams = []; allMembers = []; activeWsId = null;
+  showScreen('login-screen');
+}
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+function wireTabs() {
+  document.querySelectorAll('.tab').forEach(btn =>
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab))
+  );
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  $(`tab-${name}`).classList.remove('hidden');
+  if (name === 'tasks')   loadMyTasks();
+  if (name === 'files')   loadFiles();
+  if (name === 'focus')   loadFocusState();
+}
+
+// ─── Workspace dropdowns ──────────────────────────────────────────────────────
+function buildAllWorkspaceDropdowns() {
+  const items = memberships.map(m => ({ value: m.workspace.id, label: m.workspace.name }));
+  buildDropdown('task-ws-btn',    'task-ws-dd',    'task-ws-val',    'task-ws-label',    items, 'Select workspace…', val => { activeWsId = val; loadWorkspaceData(val); });
+  buildDropdown('journal-ws-btn', 'journal-ws-dd', 'journal-ws-val', 'journal-ws-label', items, 'Select workspace…', () => {});
+  buildDropdown('files-ws-btn',   'files-ws-dd',   'files-ws-val',   'files-ws-label',   items, 'Select workspace…', () => loadFiles());
+  // Auto-select first
+  if (items.length > 0) {
+    const first = items[0];
+    setDropdownVal('task-ws-val',    'task-ws-label',    first.value, first.label);
+    setDropdownVal('journal-ws-val', 'journal-ws-label', first.value, first.label);
+    setDropdownVal('files-ws-val',   'files-ws-label',   first.value, first.label);
+  }
+}
+
+function buildTeamDropdown() {
+  const items = teams.map(t => ({ value: t.id, label: t.name }));
+  buildDropdown('task-team-btn', 'task-team-dd', 'task-team-val', 'task-team-label', items, 'Select team…', async val => {
+    hide('task-team-err');
+    // Load members for this team
+    const links = await api.get(`team_members?team_id=eq.${val}`).catch(() => []);
+    const uids  = links.map(l => l.user_id);
+    const mems  = allMembers.filter(m => uids.includes(m.user_id));
+    const assigneeItems = mems.map(m => ({ value: m.user_id, label: m.full_name || m.user_id }));
+    buildDropdown('task-assignee-btn', 'task-assignee-dd', 'task-assignee-val', 'task-assignee-label', assigneeItems, 'Select assignee…', () => hide('task-assignee-err'));
   });
 }
 
-// ── Connection status ─────────────────────────────────────────────────────────
-function loadConnectionStatus() {
-  chrome.storage.local.get(['boardlyUser'], (result) => {
-    const dot = document.getElementById('conn-dot');
-    const label = document.getElementById('conn-label');
-    const u = result.boardlyUser;
-    if (u) {
-      dot.classList.add('connected');
-      label.textContent = (u.name || u.email || '').split(/[\s@]/)[0] || 'Connected';
-    } else {
-      label.textContent = 'Not connected';
-    }
+function buildDropdown(btnId, ddId, hiddenId, labelId, items, placeholder, onChange) {
+  const dd = $(ddId), hidden = $(hiddenId), label = $(labelId);
+  initDropdownToggle(btnId, ddId);
+  dd.innerHTML = '';
+  items.forEach(({ value, label: text }) => {
+    const item = document.createElement('div');
+    item.className = 'cs-item';
+    item.dataset.value = value;
+    item.textContent = text;
+    item.addEventListener('click', () => {
+      hidden.value = value;
+      label.textContent = text;
+      label.style.color = 'var(--text)';
+      dd.classList.add('hidden');
+      $(btnId).classList.remove('open');
+      dd.querySelectorAll('.cs-item').forEach(i => i.classList.toggle('selected', i === item));
+      if (onChange) onChange(value);
+    });
+    dd.appendChild(item);
   });
 }
 
-// ── STATUS tab ────────────────────────────────────────────────────────────────
-function showIdle() {
-  document.getElementById('status-idle').style.display = 'block';
-  document.getElementById('status-active').style.display = 'none';
-  document.getElementById('focus-form').style.display = 'block';
-  document.getElementById('focus-running').style.display = 'none';
-  clearInterval(timerInterval);
-  timerInterval = null;
+function setDropdownVal(hiddenId, labelId, value, label) {
+  $(hiddenId).value = value;
+  $(labelId).textContent = label;
+  $(labelId).style.color = 'var(--text)';
 }
 
-function showActive() {
-  document.getElementById('status-idle').style.display = 'none';
-  document.getElementById('status-active').style.display = 'block';
-  document.getElementById('focus-form').style.display = 'none';
-  document.getElementById('focus-running').style.display = 'block';
-
-  // Task label
-  const taskEl = document.getElementById('s-task');
-  if (focusState.taskLabel) {
-    taskEl.textContent = '📋 ' + focusState.taskLabel;
-    taskEl.style.display = 'inline-flex';
-  } else {
-    taskEl.style.display = 'none';
-  }
-
-  // Strict mode
-  const strictBadge = document.getElementById('strict-badge');
-  const endBtn = document.getElementById('end-btn');
-  if (focusState.strictMode) {
-    strictBadge.classList.add('show');
-    endBtn.disabled = true;
-    endBtn.title = 'Strict mode — cannot end early';
-  } else {
-    strictBadge.classList.remove('show');
-    endBtn.disabled = false;
-  }
-
-  document.getElementById('s-total').textContent = (focusState.plannedDuration || 25) + 'm';
-  tickTimer();
-  timerInterval = setInterval(tickTimer, 1000);
-}
-
-function tickTimer() {
-  if (!focusState?.endTime) return;
-  const remaining = Math.max(0, new Date(focusState.endTime) - Date.now());
-  const mins = Math.floor(remaining / 60000);
-  const secs = Math.floor((remaining % 60000) / 1000);
-  document.getElementById('s-timer').textContent =
-    String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-
-  const planned = (focusState.plannedDuration || 25) * 60000;
-  const elapsed = Math.max(0, Math.round((planned - remaining) / 60000));
-  document.getElementById('s-elapsed').textContent = elapsed + 'm';
-  document.getElementById('s-blocked').textContent = focusState.distractionsCount || 0;
-
-  if (remaining === 0) { clearInterval(timerInterval); showIdle(); }
-}
-
-function wireStatusTab() {
-  document.getElementById('end-btn').addEventListener('click', () => {
-    if (focusState?.strictMode) return;
-    chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: 'user_popup' }, () => {
-      focusState = null;
-      clearInterval(timerInterval);
-      showIdle();
-      loadStats();
+function initDropdownToggle(btnId, ddId) {
+  $(btnId)?.addEventListener('click', e => {
+    e.stopPropagation();
+    const isOpen = !$(ddId).classList.contains('hidden');
+    closeAllDropdowns();
+    if (!isOpen) { $(ddId).classList.remove('hidden'); $(btnId).classList.add('open'); }
+  });
+  // Static status dropdown items
+  $(ddId)?.querySelectorAll('.cs-item[data-value]').forEach(item => {
+    item.addEventListener('click', () => {
+      const hidden = $(`task-status-val`);
+      const label  = $(`task-status-label`);
+      if (hidden) hidden.value = item.dataset.value;
+      if (label)  label.textContent = item.textContent;
+      $(ddId).classList.add('hidden');
+      $(btnId).classList.remove('open');
+      $(ddId).querySelectorAll('.cs-item').forEach(i => i.classList.toggle('selected', i === item));
     });
   });
-  document.getElementById('go-focus-btn').addEventListener('click', () => switchTab('focus'));
 }
 
-// ── FOCUS tab ─────────────────────────────────────────────────────────────────
+function closeAllDropdowns() {
+  document.querySelectorAll('.cs-dropdown').forEach(d => d.classList.add('hidden'));
+  document.querySelectorAll('.cs-btn').forEach(b => b.classList.remove('open'));
+}
+
+// ─── CAPTURE TAB ─────────────────────────────────────────────────────────────
+function wireCaptureTab() {
+  $('capture-btn').addEventListener('click', captureScreen);
+  $('crop-btn').addEventListener('click', startCrop);
+  $('apply-crop-btn').addEventListener('click', applyCrop);
+  $('cancel-crop-btn').addEventListener('click', cancelCrop);
+  $('clear-shot-btn').addEventListener('click', clearShot);
+
+  const canvas = $('crop-canvas');
+  canvas.addEventListener('mousedown', e => {
+    if (!cropMode) return;
+    isDragging = true;
+    const r = canvas.getBoundingClientRect();
+    cropStart = { x: e.clientX - r.left, y: e.clientY - r.top };
+    cropEnd = { ...cropStart };
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (!cropMode || !isDragging) return;
+    const r = canvas.getBoundingClientRect();
+    cropEnd = { x: e.clientX - r.left, y: e.clientY - r.top };
+    drawCropOverlay();
+  });
+  canvas.addEventListener('mouseup', e => {
+    if (!cropMode) return;
+    isDragging = false;
+    const r = canvas.getBoundingClientRect();
+    cropEnd = { x: e.clientX - r.left, y: e.clientY - r.top };
+    drawCropOverlay();
+  });
+
+  $('shot-goto-task').addEventListener('click', () => {
+    switchTab('tasks');
+    attachShotToTask();
+  });
+  $('shot-goto-journal').addEventListener('click', () => {
+    switchTab('journal');
+    attachShotToJournal();
+  });
+  $('shot-save-files').addEventListener('click', quickSaveToFiles);
+}
+
+async function captureScreen() {
+  const btn = $('capture-btn');
+  btn.textContent = 'Capturing…'; btn.disabled = true;
+  $('capture-error').textContent = '';
+  const response = await new Promise(res => chrome.runtime.sendMessage({ type: 'CAPTURE_TAB' }, res));
+  btn.textContent = '📸 Capture Screen'; btn.disabled = false;
+  if (!response?.dataUrl) {
+    $('capture-error').textContent = response?.error || 'Capture failed — try again';
+    return;
+  }
+  screenshot = response.dataUrl;
+  croppedShot = null;
+  displayShot(screenshot);
+}
+
+function displayShot(dataUrl) {
+  const img = $('screenshot-img');
+  img.src = dataUrl;
+  img.onload = () => {
+    const c = $('crop-canvas');
+    c.width = img.offsetWidth; c.height = img.offsetHeight;
+  };
+  hide('shot-placeholder'); show('screenshot-wrap');
+  show('crop-btn'); show('clear-shot-btn'); hide('apply-crop-btn'); hide('cancel-crop-btn');
+  show('shot-quick-save');
+}
+
+function clearShot() {
+  screenshot = null; croppedShot = null;
+  $('screenshot-img').src = '';
+  show('shot-placeholder'); hide('screenshot-wrap');
+  hide('crop-btn'); hide('clear-shot-btn'); hide('shot-quick-save');
+  cancelCrop();
+}
+
+function startCrop() {
+  cropMode = true; cropStart = null; cropEnd = null; isDragging = false;
+  const img = $('screenshot-img'), canvas = $('crop-canvas');
+  canvas.width = img.offsetWidth; canvas.height = img.offsetHeight;
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  show('crop-canvas'); hide('crop-btn'); hide('clear-shot-btn');
+  show('apply-crop-btn'); show('cancel-crop-btn'); hide('capture-btn');
+}
+
+function drawCropOverlay() {
+  const canvas = $('crop-canvas'), ctx = canvas.getContext('2d');
+  if (!cropStart || !cropEnd) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const x = Math.min(cropStart.x, cropEnd.x), y = Math.min(cropStart.y, cropEnd.y);
+  const w = Math.abs(cropEnd.x - cropStart.x), h = Math.abs(cropEnd.y - cropStart.y);
+  ctx.clearRect(x, y, w, h);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, y, w, h);
+}
+
+function applyCrop() {
+  if (!cropStart || !cropEnd) { cancelCrop(); return; }
+  const img = $('screenshot-img');
+  const sx = img.naturalWidth / img.offsetWidth, sy = img.naturalHeight / img.offsetHeight;
+  const x = Math.min(cropStart.x, cropEnd.x) * sx, y = Math.min(cropStart.y, cropEnd.y) * sy;
+  const w = Math.abs(cropEnd.x - cropStart.x) * sx, h = Math.abs(cropEnd.y - cropStart.y) * sy;
+  if (w < 10 || h < 10) { cancelCrop(); return; }
+  const off = document.createElement('canvas');
+  off.width = w; off.height = h;
+  off.getContext('2d').drawImage(img, x, y, w, h, 0, 0, w, h);
+  croppedShot = off.toDataURL('image/png');
+  cancelCrop();
+  displayShot(croppedShot);
+}
+
+function cancelCrop() {
+  cropMode = false; isDragging = false;
+  hide('crop-canvas'); hide('apply-crop-btn'); hide('cancel-crop-btn'); show('capture-btn');
+  if (screenshot || croppedShot) { show('crop-btn'); show('clear-shot-btn'); }
+  $('crop-canvas').getContext('2d').clearRect(0, 0, $('crop-canvas').width, $('crop-canvas').height);
+}
+
+function getActiveShot() {
+  return croppedShot || screenshot || null;
+}
+
+async function quickSaveToFiles() {
+  const shot = getActiveShot();
+  const wsId = $('files-ws-val')?.value || activeWsId;
+  if (!shot) return;
+  if (!wsId) { $('shot-save-status').textContent = 'Select a workspace in the Files tab first'; return; }
+  $('shot-save-status').textContent = 'Uploading…';
+  try {
+    const url = await api.upload('attachments', shot, session.user.id, 'png', 'image/png');
+    await api.post('workspace_files', {
+      name: `Screenshot ${new Date().toLocaleString()}`,
+      path: url, type: 'image/png', size: 0,
+      workspace_id: wsId, uploaded_by: session.user.id,
+    });
+    $('shot-save-status').textContent = '✓ Saved to Files!';
+    setTimeout(() => { $('shot-save-status').textContent = ''; }, 3000);
+  } catch (err) {
+    $('shot-save-status').textContent = 'Error: ' + err.message;
+  }
+}
+
+// ─── TASKS TAB ────────────────────────────────────────────────────────────────
+function wireTasksTab() {
+  // Mode toggle (My Task / Assign Ticket)
+  document.querySelectorAll('.task-mode-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.task-mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      taskMode = btn.dataset.mode;
+      if (taskMode === 'ticket') { show('assign-extras'); $('task-submit-btn').textContent = 'Create Ticket'; }
+      else { hide('assign-extras'); $('task-submit-btn').textContent = 'Create Task'; }
+    })
+  );
+
+  // Priority
+  document.querySelectorAll('.pri-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pri-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      taskPriority = btn.dataset.priority;
+    })
+  );
+
+  $('task-attach-shot').addEventListener('click', () => {
+    const shot = getActiveShot();
+    if (!shot) { show('task-no-shot'); return; }
+    hide('task-no-shot');
+    attachShotToTask();
+  });
+
+  // Static status dropdown
+  initDropdownToggle('task-status-btn', 'task-status-dd');
+
+  $('task-submit-btn').addEventListener('click', submitTask);
+}
+
+function attachShotToTask() {
+  const shot = getActiveShot();
+  if (!shot) return;
+  taskShotAtt = { dataUrl: shot, name: 'screenshot.png' };
+  renderTaskShotPreview();
+}
+
+function renderTaskShotPreview() {
+  const strip = $('task-shot-preview');
+  if (!taskShotAtt) { strip.innerHTML = ''; return; }
+  strip.innerHTML = `
+    <div class="att-preview-item">
+      <img class="att-preview-img" src="${taskShotAtt.dataUrl}" title="screenshot">
+      <button class="att-preview-remove" id="task-shot-remove">×</button>
+    </div>`;
+  $('task-shot-remove').addEventListener('click', () => { taskShotAtt = null; renderTaskShotPreview(); });
+}
+
+async function submitTask() {
+  $('task-form-error').textContent = '';
+  hide('task-title-err'); hide('task-ws-err'); hide('task-team-err'); hide('task-assignee-err');
+  const title = $('task-title').value.trim();
+  const wsId  = $('task-ws-val').value;
+  let valid   = true;
+  if (!title) { show('task-title-err'); valid = false; }
+  if (!wsId)  { show('task-ws-err');  valid = false; }
+  if (taskMode === 'ticket') {
+    if (!$('task-team-val').value)     { show('task-team-err');     valid = false; }
+    if (!$('task-assignee-val').value) { show('task-assignee-err'); valid = false; }
+  }
+  if (!valid) return;
+
+  const btn = $('task-submit-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  try {
+    const desc = $('task-desc').value.trim();
+    let shotUrl = null;
+    if (taskShotAtt?.dataUrl) {
+      shotUrl = await api.upload('screenshots', taskShotAtt.dataUrl, session.user.id, 'png', 'image/png').catch(() => null);
+    }
+
+    if (taskMode === 'todo') {
+      const fullDesc = desc + (shotUrl ? `\n\n![screenshot](${shotUrl})` : '');
+      await api.post('todos', {
+        user_id: session.user.id, workspace_id: wsId,
+        text: title, description: fullDesc,
+        priority: taskPriority, is_done: false, attachments: [],
+      });
+    } else {
+      const fullDesc = desc + (shotUrl ? `\n\n![screenshot](${shotUrl})` : '');
+      const teamId     = $('task-team-val').value;
+      const assigneeId = $('task-assignee-val').value;
+      await api.post('tickets', {
+        workspace_id: wsId, team_id: teamId,
+        title, description: fullDesc,
+        assignee: assigneeId, priority: taskPriority,
+        status: $('task-status-val').value || 'todo',
+        created_by: session.user.id, due_date: null,
+        comments: [], attachments: shotUrl ? [{ url: shotUrl, name: 'screenshot.png', type: 'image/png' }] : [],
+      });
+      // Notify assignee
+      if (assigneeId !== session.user.id) {
+        const me = allMembers.find(m => m.user_id === session.user.id);
+        api.post('notifications', {
+          user_id: assigneeId, workspace_id: wsId, type: 'assignment',
+          message: `${me?.full_name || 'Someone'} assigned you: "${title}"`,
+          from_name: me?.full_name || null,
+        }).catch(() => {});
+      }
+    }
+
+    // Reset
+    $('task-title').value = ''; $('task-desc').value = '';
+    taskShotAtt = null; taskPriority = 'none';
+    renderTaskShotPreview();
+    document.querySelectorAll('.pri-btn').forEach(b => b.classList.toggle('active', b.dataset.priority === 'none'));
+    show('task-success'); setTimeout(() => hide('task-success'), 3000);
+    loadMyTasks();
+  } catch (err) {
+    $('task-form-error').textContent = 'Error: ' + err.message;
+  }
+  btn.disabled = false;
+  btn.textContent = taskMode === 'ticket' ? 'Create Ticket' : 'Create Task';
+}
+
+async function loadMyTasks() {
+  if (!activeWsId || !session) return;
+  const el = $('tasks-list');
+  try {
+    const rows = await api.get(`todos?workspace_id=eq.${activeWsId}&user_id=eq.${session.user.id}&is_done=eq.false&order=created_at.desc&limit=20`);
+    if (!rows?.length) {
+      el.innerHTML = '<div style="color:var(--text3);font-size:12px;text-align:center;padding:10px 0">No open tasks</div>';
+      return;
+    }
+    el.innerHTML = rows.map(t => `
+      <div class="task-row">
+        <button class="task-check" data-id="${t.id}" title="Mark done"></button>
+        <div class="task-text-block">
+          <div class="task-title-text">${esc(t.text)}</div>
+          ${t.priority && t.priority !== 'none' ? `<span class="task-pri-badge ${t.priority}">${t.priority}</span>` : ''}
+        </div>
+      </div>`).join('');
+    el.querySelectorAll('.task-check').forEach(btn =>
+      btn.addEventListener('click', async () => {
+        await api.post(`/rpc/mark_todo_done`, {}).catch(() =>
+          fetch(`${SB_URL}/rest/v1/todos?id=eq.${btn.dataset.id}`, {
+            method: 'PATCH',
+            headers: { ...api.headers(session.access_token), 'Prefer': 'return=representation' },
+            body: JSON.stringify({ is_done: true }),
+          })
+        );
+        loadMyTasks();
+      })
+    );
+  } catch (_) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:12px;text-align:center;padding:10px 0">Could not load tasks</div>';
+  }
+}
+
+// ─── JOURNAL TAB ─────────────────────────────────────────────────────────────
+function wireJournalTab() {
+  $('journal-attach-shot').addEventListener('click', () => {
+    const shot = getActiveShot();
+    if (!shot) { switchTab('capture'); return; }
+    attachShotToJournal();
+  });
+  $('journal-file-btn').addEventListener('click', () => $('journal-file-inp').click());
+  $('journal-file-inp').addEventListener('change', handleJournalFileInput);
+  $('journal-submit-btn').addEventListener('click', submitJournal);
+}
+
+function attachShotToJournal() {
+  const shot = getActiveShot();
+  if (!shot) return;
+  journalShotAtt = { dataUrl: shot, name: 'screenshot.png', type: 'image/png' };
+  renderJournalAtts();
+}
+
+async function handleJournalFileInput(e) {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  show('journal-upload-status');
+  for (const f of files) {
+    if (f.size > 10 * 1024 * 1024) continue;
+    const ext = f.name.split('.').pop();
+    const url = await api.upload('attachments', f, session.user.id, ext, f.type).catch(() => null);
+    if (url) journalAtts.push({ url, name: f.name, type: f.type });
+  }
+  hide('journal-upload-status');
+  renderJournalAtts();
+  e.target.value = '';
+}
+
+function renderJournalAtts() {
+  const strip = $('journal-att-strip');
+  const all = journalShotAtt
+    ? [{ ...journalShotAtt, isShot: true }, ...journalAtts]
+    : journalAtts;
+  strip.innerHTML = all.map((a, i) => {
+    if (a.type?.startsWith('image/')) {
+      const src = a.dataUrl || a.url;
+      return `<div class="att-preview-item">
+        <img class="att-preview-img" src="${src}" alt="${esc(a.name)}">
+        <button class="att-preview-remove" data-i="${i}" data-shot="${a.isShot || false}">×</button>
+      </div>`;
+    }
+    return `<div class="att-preview-item">
+      <div class="att-preview-file">${esc(a.name)}</div>
+      <button class="att-preview-remove" data-i="${i}" data-shot="false">×</button>
+    </div>`;
+  }).join('');
+  strip.querySelectorAll('.att-preview-remove').forEach(btn =>
+    btn.addEventListener('click', () => {
+      if (btn.dataset.shot === 'true') { journalShotAtt = null; }
+      else {
+        const idx = journalShotAtt ? parseInt(btn.dataset.i) - 1 : parseInt(btn.dataset.i);
+        journalAtts.splice(idx, 1);
+      }
+      renderJournalAtts();
+    })
+  );
+}
+
+async function submitJournal() {
+  $('journal-form-error').textContent = '';
+  hide('journal-content-err'); hide('journal-ws-err');
+  const content = $('journal-content').value.trim();
+  const title   = $('journal-title').value.trim();
+  const wsId    = $('journal-ws-val').value;
+  if (!content) { show('journal-content-err'); return; }
+  if (!wsId) { show('journal-ws-err'); return; }
+
+  const btn = $('journal-submit-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    // Upload screenshot if present
+    let allAtts = [...journalAtts];
+    if (journalShotAtt?.dataUrl) {
+      const url = await api.upload('attachments', journalShotAtt.dataUrl, session.user.id, 'png', 'image/png').catch(() => null);
+      if (url) allAtts.unshift({ url, name: 'screenshot.png', type: 'image/png' });
+    }
+    await api.post('journal_entries', {
+      user_id: session.user.id, workspace_id: wsId,
+      title: title || null, content, attachments: allAtts,
+    });
+    $('journal-title').value = ''; $('journal-content').value = '';
+    journalAtts = []; journalShotAtt = null;
+    renderJournalAtts();
+    show('journal-success'); setTimeout(() => hide('journal-success'), 3000);
+  } catch (err) {
+    $('journal-form-error').textContent = 'Error: ' + err.message;
+  }
+  btn.disabled = false; btn.textContent = 'Save to Journal';
+}
+
+// ─── FILES TAB ────────────────────────────────────────────────────────────────
+function wireFilesTab() {
+  $('file-upload-btn').addEventListener('click', () => $('file-upload-inp').click());
+  $('file-upload-inp').addEventListener('change', async e => {
+    const wsId = $('files-ws-val').value || activeWsId;
+    if (!wsId) { $('file-upload-status').textContent = 'Select a workspace first'; return; }
+    const files = Array.from(e.target.files); e.target.value = '';
+    for (const f of files) {
+      $('file-upload-status').textContent = `Uploading ${f.name}…`;
+      const ext = f.name.split('.').pop();
+      const url = await api.upload('attachments', f, session.user.id, ext, f.type).catch(() => null);
+      if (url) {
+        await api.post('workspace_files', {
+          name: f.name, path: url, type: f.type, size: f.size,
+          workspace_id: wsId, uploaded_by: session.user.id,
+        }).catch(() => {});
+      }
+    }
+    $('file-upload-status').textContent = '✓ Done!';
+    setTimeout(() => { $('file-upload-status').textContent = ''; }, 2000);
+    loadFiles();
+  });
+  $('file-shot-btn').addEventListener('click', async () => {
+    const shot = getActiveShot();
+    const wsId = $('files-ws-val').value || activeWsId;
+    if (!shot) { $('file-upload-status').textContent = 'Go to Capture tab first'; return; }
+    if (!wsId) { $('file-upload-status').textContent = 'Select a workspace first'; return; }
+    $('file-upload-status').textContent = 'Uploading screenshot…';
+    const url = await api.upload('attachments', shot, session.user.id, 'png', 'image/png').catch(() => null);
+    if (url) {
+      await api.post('workspace_files', {
+        name: `Screenshot ${new Date().toLocaleString()}`, path: url, type: 'image/png', size: 0,
+        workspace_id: wsId, uploaded_by: session.user.id,
+      }).catch(() => {});
+    }
+    $('file-upload-status').textContent = url ? '✓ Saved!' : 'Upload failed';
+    setTimeout(() => { $('file-upload-status').textContent = ''; }, 2000);
+    loadFiles();
+  });
+}
+
+async function loadFiles() {
+  const wsId = $('files-ws-val')?.value || activeWsId;
+  if (!wsId || !session) return;
+  const el = $('files-list');
+  try {
+    const rows = await api.get(`workspace_files?workspace_id=eq.${wsId}&order=created_at.desc&limit=15`);
+    if (!rows?.length) {
+      el.innerHTML = '<div style="color:var(--text3);font-size:12px;text-align:center;padding:10px 0">No files yet</div>';
+      return;
+    }
+    el.innerHTML = rows.map(f => `
+      <div class="file-row">
+        <div class="file-icon">${fileIcon(f.type)}</div>
+        <div class="file-info">
+          <div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div>
+          <div class="file-meta">${fmtSize(f.size)} · ${fmtDate(f.created_at)}</div>
+        </div>
+        <a class="file-open" href="${f.path}" target="_blank">↗</a>
+      </div>`).join('');
+  } catch (_) {
+    el.innerHTML = '<div style="color:var(--text3);font-size:12px;text-align:center;padding:10px 0">Could not load files</div>';
+  }
+}
+
+// ─── FOCUS TAB ────────────────────────────────────────────────────────────────
 function wireFocusTab() {
-  // Duration chips
-  document.querySelectorAll('.dur-chip').forEach(chip => {
+  document.querySelectorAll('.dur-chip').forEach(chip =>
     chip.addEventListener('click', () => {
       document.querySelectorAll('.dur-chip').forEach(c => c.classList.remove('sel'));
       chip.classList.add('sel');
-      selectedDuration = parseInt(chip.dataset.mins);
-      document.getElementById('custom-dur').value = '';
-    });
+      focusDuration = parseInt(chip.dataset.mins);
+      $('focus-custom-dur').value = '';
+    })
+  );
+  $('focus-custom-dur').addEventListener('input', e => {
+    const v = parseInt(e.target.value);
+    if (v > 0) { document.querySelectorAll('.dur-chip').forEach(c => c.classList.remove('sel')); focusDuration = v; }
   });
-
-  document.getElementById('custom-dur').addEventListener('input', (e) => {
-    const val = parseInt(e.target.value);
-    if (val > 0) {
-      document.querySelectorAll('.dur-chip').forEach(c => c.classList.remove('sel'));
-      selectedDuration = val;
-    }
+  $('focus-start-btn').addEventListener('click', startFocusSession);
+  $('focus-end-btn').addEventListener('click', endFocusSession);
+  $('focus-manage-sites').addEventListener('click', () => {
+    hide('focus-idle-view'); show('focus-sites-manager'); renderSitesList();
   });
-
-  document.getElementById('start-btn').addEventListener('click', startSession);
-  document.getElementById('focus-go-status').addEventListener('click', () => switchTab('status'));
-}
-
-function startSession() {
-  const taskLabel = document.getElementById('task-input').value.trim();
-  const blockSites = document.getElementById('tog-sites').checked;
-  const strictMode = document.getElementById('tog-strict').checked;
-  const duration = selectedDuration;
-  const endTime = new Date(Date.now() + duration * 60000).toISOString();
-
-  const payload = {
-    sessionId: 'ext-' + Date.now(),
-    endTime,
-    strictMode,
-    blockedSites: blockSites ? (customSites.length ? customSites : defaultSites()) : [],
-    taskLabel: taskLabel || null,
-    plannedDuration: duration,
-  };
-
-  document.getElementById('start-btn').disabled = true;
-  document.getElementById('focus-note').textContent = 'Starting…';
-
-  chrome.runtime.sendMessage({ type: 'START_FOCUS', payload }, (response) => {
-    document.getElementById('start-btn').disabled = false;
-    document.getElementById('focus-note').textContent = '';
-    if (response?.ok) {
-      focusState = { active: true, distractionsCount: 0, ...payload };
-      showActive();
-      switchTab('status');
-      // Notify any open Boardly tab
-      notifyWebApp('EXT_START_FOCUS', payload);
-    }
+  $('focus-sites-back').addEventListener('click', () => {
+    hide('focus-sites-manager'); show('focus-idle-view'); renderSitesPreview();
+  });
+  $('sites-add-btn').addEventListener('click', addSite);
+  $('sites-add-inp').addEventListener('keydown', e => { if (e.key === 'Enter') addSite(); });
+  $('sites-reset-btn').addEventListener('click', () => {
+    blockedSites = defaultSites();
+    chrome.storage.local.set({ customSites: blockedSites });
+    chrome.runtime.sendMessage({ type: 'SAVE_SITES', sites: blockedSites });
+    renderSitesList();
   });
 }
 
-function notifyWebApp(type, payload) {
-  chrome.tabs.query({}, (tabs) => {
-    tabs.forEach(tab => {
-      if (tab.url?.includes('boardly') || tab.url?.includes('localhost:3000')) {
-        chrome.tabs.sendMessage(tab.id, { type, payload }).catch(() => {});
-      }
-    });
-  });
-}
-
-// ── SITES tab ─────────────────────────────────────────────────────────────────
-function wireSitesTab() {
-  document.getElementById('add-site-btn').addEventListener('click', addSite);
-  document.getElementById('site-inp').addEventListener('keydown', e => { if (e.key === 'Enter') addSite(); });
-  document.getElementById('reset-sites-btn').addEventListener('click', () => {
-    if (confirm('Reset to default blocked sites list?')) {
-      customSites = defaultSites();
-      saveSites();
-      renderSites();
-    }
-  });
-}
-
-function loadSites() {
-  chrome.runtime.sendMessage({ type: 'GET_SITES' }, (response) => {
+function loadFocusState() {
+  chrome.runtime.sendMessage({ type: 'GET_STATE' }, res => {
     if (chrome.runtime.lastError) return;
-    customSites = response?.sites || defaultSites();
-    renderSites();
+    focusState = res?.focusState;
+    updateFocusView();
   });
 }
 
-function renderSites() {
-  const list = document.getElementById('sites-list');
-  if (!customSites.length) {
-    list.innerHTML = '<div style="color:#5A5A58;font-size:12px;text-align:center;padding:14px 0">No sites added yet</div>';
-    return;
+function updateFocusView() {
+  const active = focusState?.active && new Date(focusState.endTime) > new Date();
+  $('focus-active-view').classList.toggle('hidden', !active);
+  $('focus-idle-view').classList.toggle('hidden', active);
+  $('focus-sites-manager').classList.add('hidden');
+  clearInterval(focusTimerInt);
+  if (active) {
+    const tl = $('focus-task-label');
+    if (focusState.taskLabel) { tl.textContent = '📋 ' + focusState.taskLabel; tl.style.display = 'block'; }
+    else tl.style.display = 'none';
+    $('focus-strict-note').style.display = focusState.strictMode ? 'block' : 'none';
+    $('focus-end-btn').disabled = focusState.strictMode;
+    $('focus-total').textContent = (focusState.plannedDuration || 25) + 'm';
+    tickFocus(); focusTimerInt = setInterval(tickFocus, 1000);
   }
-  list.innerHTML = customSites.map((s, i) => `
-    <div class="site-row">
-      <span class="site-name">${s}</span>
-      <button class="icon-btn" data-i="${i}" title="Remove">×</button>
+}
+
+function tickFocus() {
+  if (!focusState?.endTime) return;
+  const rem = Math.max(0, new Date(focusState.endTime) - Date.now());
+  const m = Math.floor(rem / 60000), s = Math.floor((rem % 60000) / 1000);
+  $('focus-timer').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  const planned = (focusState.plannedDuration || 25) * 60000;
+  $('focus-elapsed').textContent = Math.max(0, Math.round((planned - rem) / 60000)) + 'm';
+  $('focus-blocked').textContent = focusState.distractionsCount || 0;
+  if (rem === 0) { clearInterval(focusTimerInt); loadFocusState(); }
+}
+
+function startFocusSession() {
+  const taskLabel  = $('focus-task-input').value.trim();
+  const blockSites = $('focus-tog-sites').checked;
+  const strictMode = $('focus-tog-strict').checked;
+  const endTime    = new Date(Date.now() + focusDuration * 60000).toISOString();
+  const payload    = {
+    sessionId: 'ext-' + Date.now(), endTime, strictMode,
+    blockedSites: blockSites ? (blockedSites || defaultSites()) : [],
+    taskLabel: taskLabel || null, plannedDuration: focusDuration,
+  };
+  chrome.runtime.sendMessage({ type: 'START_FOCUS', payload }, res => {
+    if (res?.ok) { focusState = { active: true, distractionsCount: 0, ...payload }; updateFocusView(); }
+  });
+}
+
+function endFocusSession() {
+  if (focusState?.strictMode) return;
+  chrome.runtime.sendMessage({ type: 'END_FOCUS', reason: 'user_popup' }, () => {
+    focusState = null; clearInterval(focusTimerInt); updateFocusView();
+  });
+}
+
+function renderSitesPreview() {
+  const sites = blockedSites || defaultSites();
+  $('focus-sites-preview').textContent =
+    sites.slice(0, 5).join(', ') + (sites.length > 5 ? ` +${sites.length - 5} more` : '');
+}
+
+function renderSitesList() {
+  const sites = blockedSites || defaultSites();
+  const el = $('sites-list-ext');
+  el.innerHTML = sites.map((s, i) => `
+    <div class="site-item">
+      <span class="site-item-name">${s}</span>
+      <button class="site-remove" data-i="${i}">×</button>
     </div>`).join('');
-  list.querySelectorAll('.icon-btn').forEach(btn =>
-    btn.addEventListener('click', () => removeSite(parseInt(btn.dataset.i)))
+  el.querySelectorAll('.site-remove').forEach(btn =>
+    btn.addEventListener('click', () => {
+      blockedSites.splice(parseInt(btn.dataset.i), 1);
+      chrome.storage.local.set({ customSites: blockedSites });
+      chrome.runtime.sendMessage({ type: 'SAVE_SITES', sites: blockedSites });
+      renderSitesList();
+    })
   );
 }
 
 function addSite() {
-  const inp = document.getElementById('site-inp');
+  const inp = $('sites-add-inp');
   let domain = inp.value.trim().toLowerCase()
     .replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
-  if (!domain || customSites.includes(domain)) { inp.value = ''; return; }
-  customSites.push(domain);
-  saveSites();
-  renderSites();
+  if (!domain) return;
+  if (!blockedSites) blockedSites = defaultSites();
+  if (!blockedSites.includes(domain)) {
+    blockedSites.push(domain);
+    chrome.storage.local.set({ customSites: blockedSites });
+    chrome.runtime.sendMessage({ type: 'SAVE_SITES', sites: blockedSites });
+    renderSitesList();
+  }
   inp.value = '';
-}
-
-function removeSite(i) {
-  customSites.splice(i, 1);
-  saveSites();
-  renderSites();
-}
-
-function saveSites() {
-  chrome.runtime.sendMessage({ type: 'SAVE_SITES', sites: customSites });
 }
 
 function defaultSites() {
@@ -241,71 +909,34 @@ function defaultSites() {
           'reddit.com','tiktok.com','netflix.com','twitch.tv','discord.com'];
 }
 
-// ── STATS tab ─────────────────────────────────────────────────────────────────
-function loadStats() {
-  chrome.runtime.sendMessage({ type: 'GET_STATS' }, (response) => {
-    if (chrome.runtime.lastError) return;
-    renderStats(response?.stats || { sessions: [] });
-  });
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fileIcon(t = '') {
+  if (t.startsWith('image/'))    return '🖼️';
+  if (t === 'application/pdf')   return '📄';
+  if (t.includes('word'))        return '📝';
+  if (t.includes('zip'))         return '📦';
+  if (t.includes('video'))       return '🎬';
+  return '📎';
+}
+function fmtSize(b) {
+  if (!b) return '';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+function fmtDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function renderStats(stats) {
-  const today = new Date().toISOString().slice(0, 10);
-  const todaySess = stats.sessions.filter(s => s.date === today);
-  const todayMins = todaySess.reduce((a, s) => a + (s.duration || 0), 0);
-  const todayBlk  = todaySess.reduce((a, s) => a + (s.distractionsBlocked || 0), 0);
-
-  document.getElementById('st-sess').textContent = todaySess.length;
-  document.getElementById('st-time').textContent = fmtMins(todayMins);
-  document.getElementById('st-blk').textContent  = todayBlk;
-
-  // All time
-  const allSess = stats.sessions.length;
-  const allMins = stats.sessions.reduce((a, s) => a + (s.duration || 0), 0);
-  document.getElementById('st-all-sess').textContent = allSess;
-  document.getElementById('st-all-time').textContent  = fmtMins(allMins);
-
-  // Week chart
-  const days = ['Su','Mo','Tu','We','Th','Fr','Sa'];
-  const now = new Date();
-  const weekData = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now); d.setDate(d.getDate() - i);
-    const ds = d.toISOString().slice(0, 10);
-    const mins = stats.sessions.filter(s => s.date === ds).reduce((a, s) => a + (s.duration || 0), 0);
-    weekData.push({ label: days[d.getDay()], mins, isToday: i === 0 });
+// ─── Auto-login when web app sends session ────────────────────────────────────
+chrome.storage.onChanged.addListener((changes) => {
+  const newAuth = changes.boardlyAuth?.newValue || changes.boardlySession?.newValue;
+  if (newAuth?.access_token && !session) {
+    session = { access_token: newAuth.access_token, user: newAuth.user };
+    loadUserData().then(() => showMain()).catch(() => {});
   }
-  const maxMins = Math.max(...weekData.map(d => d.mins), 1);
-
-  document.getElementById('week-bars').innerHTML = weekData.map(d => {
-    const h = Math.max(3, Math.round((d.mins / maxMins) * 32));
-    const cls = d.isToday ? 'today' : (d.mins > 0 ? 'has-data' : '');
-    return `<div class="day-b"><div class="day-fill ${cls}" style="height:${h}px"></div></div>`;
-  }).join('');
-
-  document.getElementById('week-lbls').innerHTML = weekData.map(d =>
-    `<div class="day-lbl${d.isToday ? ' today' : ''}">${d.label}</div>`
-  ).join('');
-}
-
-function fmtMins(m) {
-  if (m <= 0) return '0m';
-  if (m < 60) return m + 'm';
-  return Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
-}
-
-// ── Tab switching ─────────────────────────────────────────────────────────────
-function wireTabs() {
-  document.querySelectorAll('.tab').forEach(tab =>
-    tab.addEventListener('click', () => switchTab(tab.dataset.tab))
-  );
-}
-
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  document.querySelector(`[data-tab="${name}"]`).classList.add('active');
-  document.getElementById(`panel-${name}`).classList.add('active');
-  if (name === 'stats') loadStats();
-  if (name === 'sites') renderSites();
-}
+});

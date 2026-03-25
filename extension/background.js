@@ -31,6 +31,17 @@ chrome.runtime.onStartup.addListener(restoreState);
 
 // ── Messages ──────────────────────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  // Screenshot capture (called from popup since popup loses activeTab context)
+  if (msg.type === 'CAPTURE_TAB') {
+    chrome.tabs.captureVisibleTab(null, { format: 'png', quality: 95 }, (dataUrl) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ error: chrome.runtime.lastError.message });
+      } else {
+        sendResponse({ dataUrl });
+      }
+    });
+    return true;
+  }
   if (msg.type === 'START_FOCUS') {
     startFocusSession(msg.payload);
     sendResponse({ ok: true });
@@ -64,7 +75,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true; // async
   }
   else if (msg.type === 'BOARDLY_AUTH') {
-    chrome.storage.local.set({ boardlyUser: msg.user });
+    // Auto-login: store full auth session from web app
+    if (msg.session?.access_token && msg.user) {
+      chrome.storage.local.set({
+        boardlyUser: msg.user,
+        boardlyAuth: {
+          access_token: msg.session.access_token,
+          refresh_token: msg.session.refresh_token,
+          user: msg.user,
+          workspace_id: msg.session.workspace_id || null,
+        }
+      });
+    } else if (msg.user) {
+      chrome.storage.local.set({ boardlyUser: msg.user });
+    }
     sendResponse({ ok: true });
   }
   return true; // keep channel open
