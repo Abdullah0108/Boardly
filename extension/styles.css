@@ -30,13 +30,13 @@
 }
 
 html {
-  width: 392px;
-  background: #090909;
+  width: 380px;
+  background: var(--bg);
 }
 
 body {
-  width: 392px;
-  background: #090909;
+  width: 380px;
+  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-size: 13px;
@@ -50,14 +50,11 @@ body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px;
 
 .hidden { display: none !important; }
 
-/* ── Outer wrapper — gives the "card" feel ── */
+/* ── Outer wrapper ── */
 .app {
-  border-radius: var(--r-xl);
   overflow: hidden;
-  border: 1px solid var(--border2);
   background: var(--surface);
-  margin: 6px;
-  width: calc(380px - 12px);
+  width: 100%;
   min-height: 100px;
 }
 
