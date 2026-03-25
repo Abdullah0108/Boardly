@@ -370,6 +370,7 @@ export default function FilesView({ workspace, user, member, allMembers }) {
           onFileClick={setSelectedFile}
           onFolderClick={(f) => setActiveFolderId(f.id)}
           onDelete={onDelete}
+          onDeleteFolder={onDeleteFolder}
           onRename={onRename}
           onMove={onMove}
           folders_all={folders}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove, IconUsers, IconLock } from '@/components/icons';
+import { IconFolder, IconFiles, IconFileImage, IconFileVideo, IconDownload, IconEdit2, IconMove, IconUsers, IconLock, Trash } from '@/components/icons';
 
 const OrgBadge = () => (
   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ opacity: 0.5 }}>
@@ -131,6 +131,18 @@ function FileCard({ file, isSelected, onClick, onDelete, onRename, onMove, onSha
         <div className="file-card-meta">{fmtSize(file.size)}</div>
       </div>
 
+      {/* Delete button — visible on hover */}
+      <button
+        className="file-card-del-btn"
+        title="Delete file"
+        onClick={e => {
+          e.stopPropagation();
+          if (window.confirm(`Delete "${file.name}"?`)) onDelete(file);
+        }}
+      >
+        <Trash />
+      </button>
+
       {ctx && (
         <FileContextMenu
           file={file}
@@ -185,6 +197,18 @@ function FileRow({ file, isSelected, onClick, onDelete, onRename, onMove, onShar
       <div className="file-row-size">{fmtSize(file.size)}</div>
       <div className="file-row-date">{fmtDate(file.created_at)}</div>
       <div className="file-row-owner">{uploader?.full_name || '—'}</div>
+      <div className="file-row-actions">
+        <button
+          className="file-row-del-btn"
+          title="Delete file"
+          onClick={e => {
+            e.stopPropagation();
+            if (window.confirm(`Delete "${file.name}"?`)) onDelete(file);
+          }}
+        >
+          <Trash />
+        </button>
+      </div>
 
       {ctx && (
         <FileContextMenu
@@ -213,6 +237,7 @@ export default function FileGrid({
   onFileClick,
   onFolderClick,
   onDelete,
+  onDeleteFolder,
   onRename,
   onMove,
   currentUserId,
@@ -253,6 +278,7 @@ export default function FileGrid({
           <div className="file-row-size">Size</div>
           <div className="file-row-date">Modified</div>
           <div className="file-row-owner">Owner</div>
+          <div />
         </div>
         {/* Folders first */}
         {folders.map(f => (
@@ -276,6 +302,18 @@ export default function FileGrid({
                 style={{ padding: '3px 8px', borderRadius: 6, fontSize: 11, gap: 4, background: 'var(--surface2)', border: '1px solid var(--border)' }}
               >
                 <IconUsers size={11} /> Share
+              </button>
+            </div>
+            <div className="file-row-actions">
+              <button
+                className="file-row-del-btn"
+                title="Delete folder"
+                onClick={e => {
+                  e.stopPropagation();
+                  if (window.confirm(`Delete folder "${f.name}"?`)) onDeleteFolder?.(f.id);
+                }}
+              >
+                <Trash />
               </button>
             </div>
           </div>

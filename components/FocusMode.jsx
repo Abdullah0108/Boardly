@@ -518,17 +518,20 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
 
           {blockApps && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                {blockedApps.map((a) => (
-                  <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 20, background: 'var(--surface3)', border: '1px solid var(--border)', fontSize: 11, color: 'var(--text)', fontFamily: 'var(--mono)' }}>
-                    {a}
-                    <button onClick={() => setBlockedApps((prev) => prev.filter((x) => x !== a))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', padding: 0, lineHeight: 1, display: 'flex', alignItems: 'center' }}>
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
+              {blockedApps.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {blockedApps.map((a) => (
+                    <span key={a} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 20, background: 'var(--surface3)', border: '1px solid var(--border)', fontSize: 11, color: 'var(--text)', fontFamily: 'var(--mono)' }}>
+                      {a}
+                      <button onClick={() => setBlockedApps((prev) => prev.filter((x) => x !== a))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', padding: 0, lineHeight: 1, display: 'flex', alignItems: 'center' }}>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {/* Type input row */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                 <input
                   value={newApp}
                   onChange={(e) => setNewApp(e.target.value)}
@@ -556,6 +559,27 @@ function PreFocusModal({ user, workspaceId, tickets, onStart, onClose }) {
                   Add
                 </button>
               </div>
+              {/* Browse button — picks .exe files via OS file dialog */}
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface3)', color: 'var(--text)', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Browse .exe
+                <input
+                  type="file"
+                  accept=".exe,application/x-msdownload"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    const names = files.map((f) => f.name.toLowerCase()).filter(Boolean);
+                    setBlockedApps((prev) => {
+                      const merged = [...prev];
+                      names.forEach((n) => { if (!merged.includes(n)) merged.push(n); });
+                      return merged;
+                    });
+                    e.target.value = '';
+                  }}
+                />
+              </label>
             </div>
           )}
         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { IconFolder, IconFiles, IconChevronRight, IconChevronDown, IconLock } from '@/components/icons';
+import { IconFolder, IconFiles, IconChevronRight, IconChevronDown, IconLock, Trash } from '@/components/icons';
 
 const OrgIcon = () => (
   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, opacity: 0.5 }}>
@@ -62,6 +62,16 @@ function FolderNode({ folder, allFolders, activeFolderId, onSelect, depth = 0, o
               ? <OrgIcon />
               : <IconLock size={9} style={{ opacity: 0.35, flexShrink: 0 }} />
             }
+          </button>
+          <button
+            className="fs-folder-del-btn"
+            title="Delete folder"
+            onClick={e => {
+              e.stopPropagation();
+              if (window.confirm(`Delete folder "${folder.name}"?`)) onDelete(folder.id);
+            }}
+          >
+            <Trash />
           </button>
         )}
 

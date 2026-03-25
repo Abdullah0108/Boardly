@@ -1072,10 +1072,10 @@ export default function DashboardView({
   const [dateRange, setDateRange] = useState('30d');
 
   const TABS = [
-    { id: 'personal', label: 'My Overview' },
+    { id: 'personal', label: 'Personal' },
     { id: 'team',     label: 'Team' },
     { id: 'board',    label: 'Board' },
-    { id: 'focus',    label: 'Focus Stats' },
+    { id: 'focus',    label: 'Focus' },
     { id: 'activity', label: 'Activity' },
     ...(member?.is_founder ? [{ id: 'manager', label: 'Manager' }] : []),
   ];
