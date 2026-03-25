@@ -643,3 +643,10 @@ export const IconFocus = ({ size = 14 }) => (
     <line x1="19" y1="12" x2="22" y2="12"/>
   </svg>
 );
+
+export const IconHabit = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 2C8.5 2 6 5 6 8c0 4 4 7 6 10 2-3 6-6 6-10 0-3-2.5-6-6-6z"/>
+    <circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/>
+  </svg>
+);

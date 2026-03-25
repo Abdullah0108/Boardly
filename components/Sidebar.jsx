@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -160,6 +160,14 @@ export default function Sidebar({
           {focusSession && (
             <span style={{ position: 'absolute', top: 4, right: 4, width: 6, height: 6, borderRadius: '50%', background: 'var(--green)', animation: 'tt-dot-pulse 1.4s ease-in-out infinite' }} />
           )}
+        </button>
+        <button
+          className={`nav-btn${view === 'habits' ? ' active' : ''}`}
+          onClick={() => { setView('habits'); onClose(); }}
+          title="Habits"
+        >
+          <IconHabit size={18} />
+          <span className="nav-label">Habits</span>
         </button>
       </nav>
 
