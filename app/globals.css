@@ -170,6 +170,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
   display: flex; flex-direction: column;
   transition: width .22s cubic-bezier(.4,0,.2,1), transform .25s cubic-bezier(.4,0,.2,1), opacity .18s ease;
   overflow: visible;
+  position: relative; z-index: 100;
 }
 /* Sidebar collapsed state — desktop only (mobile uses transform drawer instead) */
 @media (min-width: 681px) {
@@ -218,7 +219,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 .org-switcher-btn .org-icon { font-size: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .org-switcher-btn .org-name { font-size: 9px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; text-align: center; }
 .org-switcher-btn > svg:last-child { display: none; }
-.org-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 300; box-shadow: var(--sh-lg); overflow: visible; }
+.org-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 9999; box-shadow: var(--sh-lg); overflow: visible; }
 .org-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); text-align: left; transition: background .1s; white-space: nowrap; }
 .org-item:hover { background: var(--surface2); color: var(--text); }
 .org-item:first-child { border-radius: 9px 9px 0 0; }
