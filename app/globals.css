@@ -189,7 +189,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 .sidebar-nav { padding: 6px 6px; flex: 1; overflow-y: auto; }
 .sidebar-nav::-webkit-scrollbar { width: 0; }
 .nav-sec { display: none; }
-.nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 8px; width: 100%; color: var(--text2); background: none; border: none; cursor: pointer; font-family: var(--sans); transition: all .12s; }
+.nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 8px; width: 100%; color: var(--text2); background: none; border: none; cursor: pointer; font-family: var(--sans); transition: all .12s; -webkit-app-region: no-drag; }
 .nav-btn:hover { background: var(--surface2); color: var(--text); }
 .nav-btn.active { background: var(--accent-bg); color: var(--text); }
 .nav-btn svg { width: 18px; height: 18px; flex-shrink: 0; opacity: .7; }
@@ -212,7 +212,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 
 /* ── ORG SWITCHER ── */
 .org-switcher { padding: 8px 6px 4px; position: relative; }
-.org-switcher-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); cursor: pointer; font-family: var(--sans); transition: all .12s; }
+.org-switcher-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; font-family: var(--sans); transition: all .12s; }
 .org-switcher-btn:hover { border-color: var(--border2); }
 .org-switcher-btn .org-icon { font-size: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .org-switcher-btn .org-name { font-size: 9px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; text-align: center; }

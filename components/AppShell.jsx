@@ -133,8 +133,8 @@ export default function AppShell() {
   const [focusSession,    setFocusSession]    = useState(null);   // active session or null
   const [memberFocusMap,  setMemberFocusMap]  = useState({});     // { [user_id]: { active, end_time } }
 
-  // Auto-collapse main sidebar for views that have their own secondary sidebar
-  const DUAL_SIDEBAR_VIEWS = ['chat', 'files', 'wiki'];
+  // Sidebar is 68px wide — no need to collapse for any view
+  const DUAL_SIDEBAR_VIEWS = [];
   const handleSetView = (newView) => {
     setView(newView);
     setSidebarOpen(false); // always close mobile drawer on navigation
