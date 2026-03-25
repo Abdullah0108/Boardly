@@ -287,6 +287,41 @@ function PersonalTab({ userId, workspaceId, allTickets, timeEntries }) {
     [allTickets, userId]
   );
 
+  const [myTodos,        setMyTodos]        = useState([]);
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [journalCount,   setJournalCount]   = useState(0);
+
+  useEffect(() => {
+    if (!userId || !workspaceId) return;
+    const weekAhead = new Date(Date.now() + 7 * 864e5).toISOString();
+    const weekAgo   = daysAgo(6);
+    Promise.all([
+      supabase.from('todos')
+        .select('id, text, is_done, priority, created_at')
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', userId)
+        .eq('is_done', false)
+        .order('created_at', { ascending: false })
+        .limit(8),
+      supabase.from('calendar_events')
+        .select('id, title, start_at, end_at, event_type, all_day')
+        .eq('workspace_id', workspaceId)
+        .gte('start_at', new Date().toISOString())
+        .lte('start_at', weekAhead)
+        .order('start_at', { ascending: true })
+        .limit(5),
+      supabase.from('journal_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', userId)
+        .gte('created_at', weekAgo),
+    ]).then(([todosRes, eventsRes, journalRes]) => {
+      setMyTodos(todosRes.data ?? []);
+      setUpcomingEvents(eventsRes.data ?? []);
+      setJournalCount(journalRes.count ?? 0);
+    });
+  }, [userId, workspaceId]);
+
   const todayStr   = today();
   const weekStart  = daysAgo(6);
   const monthStart = daysAgo(29);
@@ -396,6 +431,68 @@ function PersonalTab({ userId, workspaceId, allTickets, timeEntries }) {
             ))}
           </div>
         )}
+      </Widget>
+
+      {/* Todos widget */}
+      <Widget title="My Open Todos" action={<span style={{ fontSize: 11, color: 'var(--text3)' }}>{myTodos.length} open</span>}>
+        {myTodos.length === 0 ? (
+          <div className="dash-empty">No open todos. Great job!</div>
+        ) : (
+          <div className="dash-entry-list">
+            {myTodos.map((t) => (
+              <div key={t.id} className="dash-entry-row">
+                <span style={{
+                  display: 'inline-block', width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
+                  background: t.priority === 'high' ? '#dc2626' : t.priority === 'medium' ? '#d97706' : t.priority === 'low' ? '#16a34a' : 'var(--text3)',
+                }} />
+                <span className="dash-entry-desc" style={{ flex: 1 }}>{t.text}</span>
+                {t.priority && (
+                  <span style={{
+                    fontSize: 10, padding: '2px 6px', borderRadius: 6, fontWeight: 500,
+                    background: t.priority === 'high' ? 'rgba(220,38,38,0.12)' : t.priority === 'medium' ? 'rgba(217,119,6,0.12)' : 'rgba(22,163,74,0.12)',
+                    color: t.priority === 'high' ? '#dc2626' : t.priority === 'medium' ? '#d97706' : '#16a34a',
+                  }}>{t.priority}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Widget>
+
+      {/* Upcoming calendar events */}
+      <Widget title="Upcoming Events (7 days)">
+        {upcomingEvents.length === 0 ? (
+          <div className="dash-empty">No upcoming events.</div>
+        ) : (
+          <div className="dash-entry-list">
+            {upcomingEvents.map((e) => {
+              const d = new Date(e.start_at);
+              const label = e.all_day
+                ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+                  d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+              return (
+                <div key={e.id} className="dash-entry-row">
+                  <span className="dash-entry-date">{label}</span>
+                  <span className="dash-entry-desc" style={{ flex: 1 }}>{e.title}</span>
+                  {e.event_type && (
+                    <span style={{ fontSize: 10, color: 'var(--text3)', textTransform: 'capitalize' }}>{e.event_type}</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Widget>
+
+      {/* Journal this week */}
+      <Widget title="Journal This Week">
+        <div style={{ textAlign: 'center', padding: '16px 0' }}>
+          <div style={{ fontSize: 48, fontWeight: 800, color: '#f59e0b', lineHeight: 1 }}>{journalCount}</div>
+          <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 6 }}>
+            {journalCount === 1 ? 'entry' : 'entries'} in the last 7 days
+          </div>
+        </div>
       </Widget>
     </div>
   );
@@ -516,7 +613,36 @@ function TeamTab({ userId, allTickets, allMembers, allTeams, teamMemberLinks }) 
 /* ═══════════════════════════════════════════════
    BOARD / WORKSPACE TAB
 ═══════════════════════════════════════════════ */
-function BoardTab({ allTickets, allTeams, allMembers }) {
+function BoardTab({ workspaceId, allTickets, allTeams, allMembers }) {
+  const [wsStats, setWsStats] = useState(null);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    const weekAgo  = new Date(Date.now() - 7  * 864e5).toISOString();
+    const monthEnd = new Date(Date.now() + 30 * 864e5).toISOString();
+    Promise.all([
+      supabase.from('workspace_files').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId),
+      supabase.from('wiki_pages').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('is_archived', false),
+      supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('is_deleted', false).gte('created_at', weekAgo),
+      supabase.from('chat_channels').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('is_archived', false),
+      supabase.from('journal_entries').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId),
+      supabase.from('calendar_events').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).gte('start_at', new Date().toISOString()).lte('start_at', monthEnd),
+      supabase.from('focus_sessions').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).gte('created_at', weekAgo),
+      supabase.from('todos').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('is_done', false),
+    ]).then(([files, wiki, chatMsgs, channels, journal, calEvents, focusSess, todos]) => {
+      setWsStats({
+        files:        files.count      ?? 0,
+        wikiPages:    wiki.count       ?? 0,
+        chatMsgsWeek: chatMsgs.count   ?? 0,
+        channels:     channels.count   ?? 0,
+        journalTotal: journal.count    ?? 0,
+        calMonth:     calEvents.count  ?? 0,
+        focusWeek:    focusSess.count  ?? 0,
+        todosOpen:    todos.count      ?? 0,
+      });
+    });
+  }, [workspaceId]);
+
   const todayStr = today();
 
   const total   = allTickets.length;
@@ -618,6 +744,22 @@ function BoardTab({ allTickets, allTeams, allMembers }) {
       <Widget title="Ticket Creation Trend (8 weeks)" span={2}>
         <BarChart data={creationTrend} height={90} />
       </Widget>
+
+      {/* All-feature workspace stats */}
+      {wsStats && (
+        <Widget title="Workspace Features at a Glance" span={2}>
+          <div className="dash-stat-row">
+            <Stat label="Files Uploaded"       value={wsStats.files}        color="#8b5cf6" />
+            <Stat label="Wiki Pages"            value={wsStats.wikiPages}    color="#06b6d4" />
+            <Stat label="Chat Messages (week)"  value={wsStats.chatMsgsWeek} color="#3b82f6" />
+            <Stat label="Channels"              value={wsStats.channels}     />
+            <Stat label="Journal Entries"       value={wsStats.journalTotal} color="#f59e0b" />
+            <Stat label="Calendar (next 30d)"   value={wsStats.calMonth}     color="#ec4899" />
+            <Stat label="Focus Sessions (week)" value={wsStats.focusWeek}    color="var(--accent)" />
+            <Stat label="Open Todos"            value={wsStats.todosOpen}    color="#22c55e" />
+          </div>
+        </Widget>
+      )}
     </div>
   );
 }
@@ -792,6 +934,125 @@ function ManagerTab({ workspaceId, allTickets, allMembers, allTeams, teamMemberL
 }
 
 /* ═══════════════════════════════════════════════
+   ACTIVITY TAB — combined recent feed
+═══════════════════════════════════════════════ */
+const ACTIVITY_TYPES = {
+  ticket:  { label: 'Ticket',   color: '#3b82f6' },
+  todo:    { label: 'Todo',     color: '#22c55e' },
+  journal: { label: 'Journal',  color: '#f59e0b' },
+  file:    { label: 'File',     color: '#8b5cf6' },
+  wiki:    { label: 'Wiki',     color: '#06b6d4' },
+  event:   { label: 'Calendar', color: '#ec4899' },
+  chat:    { label: 'Chat',     color: '#94a3b8' },
+};
+
+function ActivityTab({ workspaceId, allMembers }) {
+  const [items,   setItems]   = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    const since = daysAgo(14);
+    Promise.all([
+      supabase.from('tickets').select('id, title, status, created_at, assignee').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(15),
+      supabase.from('todos').select('id, text, is_done, created_at, user_id').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(15),
+      supabase.from('journal_entries').select('id, title, created_at, user_id').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
+      supabase.from('workspace_files').select('id, name, created_at, uploaded_by').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
+      supabase.from('wiki_pages').select('id, title, created_at, created_by').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
+      supabase.from('calendar_events').select('id, title, start_at, created_by, event_type, created_at').eq('workspace_id', workspaceId).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
+      supabase.from('chat_messages').select('id, content, created_at, user_id').eq('workspace_id', workspaceId).eq('is_deleted', false).is('thread_parent_id', null).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
+    ]).then(([tickets, todos, journal, files, wiki, calendar, chat]) => {
+      const feed = [
+        ...(tickets.data  ?? []).map((t) => ({ type: 'ticket',  label: t.title,                     sub: t.status,                 userId: t.assignee,   time: t.created_at })),
+        ...(todos.data    ?? []).map((t) => ({ type: 'todo',    label: t.text,                      sub: t.is_done ? 'done' : 'open', userId: t.user_id,  time: t.created_at })),
+        ...(journal.data  ?? []).map((j) => ({ type: 'journal', label: j.title || 'Journal entry',  sub: 'entry',                  userId: j.user_id,    time: j.created_at })),
+        ...(files.data    ?? []).map((f) => ({ type: 'file',    label: f.name,                      sub: 'uploaded',               userId: f.uploaded_by,time: f.created_at })),
+        ...(wiki.data     ?? []).map((w) => ({ type: 'wiki',    label: w.title,                     sub: 'page created',           userId: w.created_by, time: w.created_at })),
+        ...(calendar.data ?? []).map((e) => ({ type: 'event',   label: e.title,                     sub: e.event_type || 'event',  userId: e.created_by, time: e.created_at })),
+        ...(chat.data     ?? []).map((m) => ({ type: 'chat',    label: m.content?.slice(0, 80) || '…', sub: 'message',             userId: m.user_id,    time: m.created_at })),
+      ].sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 60);
+      setItems(feed);
+      setLoading(false);
+    });
+  }, [workspaceId]);
+
+  const memberMap = useMemo(() => {
+    const m = {};
+    allMembers.forEach((mb) => { m[mb.user_id] = mb; });
+    return m;
+  }, [allMembers]);
+
+  if (loading) {
+    return <div className="dash-loading"><div className="spinner" /> Loading activity…</div>;
+  }
+
+  if (items.length === 0) {
+    return <div className="dash-empty" style={{ padding: 40, textAlign: 'center' }}>No activity in the last 14 days.</div>;
+  }
+
+  return (
+    <div className="dash-grid">
+      <Widget title="Recent Activity (14 days)" span={2}>
+        <div className="dash-entry-list">
+          {items.map((item, i) => {
+            const meta    = ACTIVITY_TYPES[item.type] || { label: item.type, color: 'var(--text3)' };
+            const member  = memberMap[item.userId];
+            const timeStr = new Date(item.time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
+                            new Date(item.time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            return (
+              <div key={i} className="dash-entry-row" style={{ alignItems: 'flex-start', gap: 10, padding: '8px 0' }}>
+                <span style={{
+                  flexShrink: 0, fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 6,
+                  background: meta.color + '1a', color: meta.color, minWidth: 54, textAlign: 'center',
+                }}>{meta.label}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text3)', marginTop: 2 }}>
+                    {member ? member.full_name : '—'} · {item.sub} · {timeStr}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Widget>
+
+      {/* Activity breakdown by type */}
+      <Widget title="Activity by Feature (14 days)">
+        <HBarList
+          data={Object.entries(
+            items.reduce((acc, item) => {
+              acc[item.type] = (acc[item.type] || 0) + 1;
+              return acc;
+            }, {})
+          ).map(([type, count]) => ({
+            label: ACTIVITY_TYPES[type]?.label || type,
+            value: count,
+            color: ACTIVITY_TYPES[type]?.color,
+          })).sort((a, b) => b.value - a.value)}
+        />
+      </Widget>
+
+      {/* Most active members */}
+      <Widget title="Most Active Members (14 days)">
+        <HBarList
+          data={Object.entries(
+            items.reduce((acc, item) => {
+              if (item.userId) acc[item.userId] = (acc[item.userId] || 0) + 1;
+              return acc;
+            }, {})
+          ).map(([uid, count]) => ({
+            label: memberMap[uid]?.full_name?.split(' ')[0] || '?',
+            value: count,
+            color: memberMap[uid]?.settings?.avatarColor || 'var(--accent)',
+          })).sort((a, b) => b.value - a.value).slice(0, 8)}
+        />
+      </Widget>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════
    Main DashboardView
 ═══════════════════════════════════════════════ */
 export default function DashboardView({
@@ -815,6 +1076,7 @@ export default function DashboardView({
     { id: 'team',     label: 'Team' },
     { id: 'board',    label: 'Board' },
     { id: 'focus',    label: 'Focus Stats' },
+    { id: 'activity', label: 'Activity' },
     ...(member?.is_founder ? [{ id: 'manager', label: 'Manager' }] : []),
   ];
 
@@ -880,6 +1142,7 @@ export default function DashboardView({
         )}
         {tab === 'board' && (
           <BoardTab
+            workspaceId={workspaceId}
             allTickets={allTickets}
             allTeams={allTeams}
             allMembers={allMembers}
@@ -889,6 +1152,12 @@ export default function DashboardView({
           <FocusTab
             workspaceId={workspaceId}
             userId={userId}
+          />
+        )}
+        {tab === 'activity' && (
+          <ActivityTab
+            workspaceId={workspaceId}
+            allMembers={allMembers}
           />
         )}
         {tab === 'manager' && member?.is_founder && (
