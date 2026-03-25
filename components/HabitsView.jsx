@@ -474,6 +474,7 @@ export default function HabitsView({ workspace, user, member, allMembers }) {
                       fontSize: 16, padding: '4px 7px', borderRadius: 6, cursor: 'pointer',
                       border: `1px solid ${formIcon === ic ? 'var(--accent)' : 'var(--border)'}`,
                       background: formIcon === ic ? 'var(--accent-bg)' : 'transparent',
+                      filter: 'grayscale(1)',
                     }}
                     onClick={() => setFormIcon(ic)}
                   >{ic}</button>
