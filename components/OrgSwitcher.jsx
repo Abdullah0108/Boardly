@@ -4,30 +4,64 @@ import { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Plus, Settings, IconWorkspace } from '@/components/icons';
 
 export default function OrgSwitcher({ memberships, activeWsId, onSwitch, onAddWorkspace, onManage }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+  const [open, setOpen]       = useState(false);
+  const [pos,  setPos]        = useState({ top: 0, left: 0 });
+  const btnRef                = useRef(null);
+  const dropRef               = useRef(null);
 
   const active = memberships.find((m) => m.workspace?.id === activeWsId);
 
-  // Close dropdown when clicking outside
+  const handleToggle = () => {
+    if (!open && btnRef.current) {
+      const r = btnRef.current.getBoundingClientRect();
+      setPos({ top: r.bottom + 4, left: r.left });
+    }
+    setOpen((o) => !o);
+  };
+
+  // Close on outside click
   useEffect(() => {
     const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+      if (
+        dropRef.current && !dropRef.current.contains(e.target) &&
+        btnRef.current  && !btnRef.current.contains(e.target)
+      ) setOpen(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // Reposition on scroll / resize
+  useEffect(() => {
+    if (!open) return;
+    const reposition = () => {
+      if (btnRef.current) {
+        const r = btnRef.current.getBoundingClientRect();
+        setPos({ top: r.bottom + 4, left: r.left });
+      }
+    };
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    return () => {
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+    };
+  }, [open]);
+
   return (
-    <div className="org-switcher" ref={ref}>
-      <button className="org-switcher-btn" onClick={() => setOpen((o) => !o)}>
+    <div className="org-switcher">
+      <button className="org-switcher-btn" ref={btnRef} onClick={handleToggle}>
         <span className="org-icon"><IconWorkspace size={14} /></span>
         <span className="org-name">{active?.workspace?.name ?? 'Select workspace'}</span>
         <ChevronDown />
       </button>
 
       {open && (
-        <div className="org-dropdown">
+        <div
+          className="org-dropdown"
+          ref={dropRef}
+          style={{ position: 'fixed', top: pos.top, left: pos.left }}
+        >
           {memberships.map((ms) => (
             <button
               key={ms.workspace.id}

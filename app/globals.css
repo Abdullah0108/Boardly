@@ -200,8 +200,8 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 .team-nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; border-radius: 8px; width: 100%; color: var(--text2); background: none; border: none; cursor: pointer; font-family: var(--sans); transition: all .12s; }
 .team-nav-btn:hover { background: var(--surface2); color: var(--text); }
 .team-nav-btn.active { background: none; color: var(--text); }
-.team-nav-btn.active .team-dot { outline: 1.5px solid var(--accent); outline-offset: 1px; }
-.team-dot { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; }
+.team-nav-btn.active .team-dot { box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px currentColor; }
+.team-dot { width: 20px; height: 20px; border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #fff; }
 .team-dot-label { font-size: 9px; font-weight: 500; line-height: 1; text-align: center; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-bottom { padding: 8px 6px 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .user-row { justify-content: center; }
@@ -219,7 +219,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 .org-switcher-btn .org-icon { font-size: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .org-switcher-btn .org-name { font-size: 9px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52px; text-align: center; }
 .org-switcher-btn > svg:last-child { display: none; }
-.org-dropdown { position: absolute; top: calc(100% + 4px); left: 0; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 9999; box-shadow: var(--sh-lg); overflow: visible; }
+.org-dropdown { min-width: 220px; width: max-content; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; z-index: 9999; box-shadow: var(--sh-lg); overflow: hidden; }
 .org-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: none; background: none; cursor: pointer; font-family: var(--sans); font-size: 12px; color: var(--text2); text-align: left; transition: background .1s; white-space: nowrap; }
 .org-item:hover { background: var(--surface2); color: var(--text); }
 .org-item:first-child { border-radius: 9px 9px 0 0; }
