@@ -1193,7 +1193,7 @@ export default function AppShell() {
             className="ibtn"
             onClick={() => setShowWrapUp(true)}
             title="Wrap up your day"
-            style={{ fontSize: 16, padding: '4px 8px', borderRadius: 8 }}
+            style={{ fontSize: 16, padding: '4px 8px', borderRadius: 8, filter: 'grayscale(1)' }}
           >
             🌅
           </button>
