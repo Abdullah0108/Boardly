@@ -263,8 +263,9 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
   const selRef     = useRef(selected);
   const connDrRef  = useRef(connDraw);
   const snapRef    = useRef(snapOn);
-  const tickRef    = useRef(0);
-  const chanRef    = useRef(null);
+  const tickRef      = useRef(0);
+  const chanRef      = useRef(null);
+  const lastClickRef = useRef({ x: 200, y: 200 }); // last canvas click position
 
   useEffect(() => { panRef.current  = pan;       }, [pan]);
   useEffect(() => { zoomRef.current = zoom;      }, [zoom]);
@@ -476,6 +477,7 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
     }
     if (e.button !== 0) return;
     const { x, y } = svgPt(e.clientX, e.clientY);
+    lastClickRef.current = { x, y }; // track for template placement
     const t = toolRef.current;
 
     if (t === 'conn-elbow' || t === 'conn-straight' || t === 'conn-curved') {
@@ -845,30 +847,35 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
   }
 
   function applyTemplate(name) {
+    // Origin = last place user clicked on the canvas
+    const ox = lastClickRef.current.x;
+    const oy = lastClickRef.current.y;
+    const o = (x, y) => ({ x: ox + x, y: oy + y }); // offset helper
+
     const base = [];
     if (name === 'flow') {
       const [a,b,c,d] = [0,1,2,3].map(() => crypto.randomUUID());
       base.push(
-        { id:a, type:'rounded',  x:180, y: 80, w:140, h:60,  fill:'#dbeafe', stroke:'#2563eb', label:'Start',     fontSize:13 },
-        { id:b, type:'rect',     x:180, y:220, w:140, h:60,  fill:'#ffffff', stroke:'#334155', label:'Process',   fontSize:13 },
-        { id:c, type:'decision', x:180, y:360, w:140, h:90,  fill:'#fef9c3', stroke:'#ca8a04', label:'Decision?', fontSize:13 },
-        { id:d, type:'rounded',  x:180, y:540, w:140, h:60,  fill:'#dcfce7', stroke:'#16a34a', label:'End',       fontSize:13 },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:a, fromPort:'S', toId:b, toPort:'N', connLabel:'', branchLabel:'' },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:b, fromPort:'S', toId:c, toPort:'N', connLabel:'', branchLabel:'' },
+        { id:a, type:'rounded',  ...o(0,   0),  w:140, h:60,  fill:'#dbeafe', stroke:'#2563eb', label:'Start',     fontSize:13 },
+        { id:b, type:'rect',     ...o(0, 140),  w:140, h:60,  fill:'#ffffff', stroke:'#334155', label:'Process',   fontSize:13 },
+        { id:c, type:'decision', ...o(0, 280),  w:140, h:90,  fill:'#fef9c3', stroke:'#ca8a04', label:'Decision?', fontSize:13 },
+        { id:d, type:'rounded',  ...o(0, 460),  w:140, h:60,  fill:'#dcfce7', stroke:'#16a34a', label:'End',       fontSize:13 },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:a, fromPort:'S', toId:b, toPort:'N', connLabel:'',    branchLabel:'' },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:b, fromPort:'S', toId:c, toPort:'N', connLabel:'',    branchLabel:'' },
         { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#16a34a', connType:'elbow', fromId:c, fromPort:'S', toId:d, toPort:'N', connLabel:'Yes', branchLabel:'' },
       );
     } else if (name === 'system') {
       const [cl,api,db,cache,q] = [0,1,2,3,4].map(() => crypto.randomUUID());
       base.push(
-        { id:cl,    type:'rounded', x:220, y: 60, w:140, h:60,  fill:'#f1f5f9', stroke:'#334155', label:'Client',  fontSize:13 },
-        { id:api,   type:'api',     x:220, y:200, w:150, h:65,  fill:'#ede9fe', stroke:'#7c3aed', label:'',        fontSize:13 },
-        { id:db,    type:'db',      x: 60, y:360, w: 90, h:110, fill:'#dbeafe', stroke:'#2563eb', label:'',        fontSize:13 },
-        { id:cache, type:'cache',   x:240, y:360, w:110, h:65,  fill:'#fef3c7', stroke:'#d97706', label:'',        fontSize:13 },
-        { id:q,     type:'queue',   x:420, y:360, w:140, h:75,  fill:'#fce7f3', stroke:'#db2777', label:'',        fontSize:13 },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:cl,  fromPort:'S', toId:api,   toPort:'N', connLabel:'HTTP',  branchLabel:'' },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#2563eb', connType:'elbow', fromId:api, fromPort:'S', toId:db,    toPort:'N', connLabel:'SQL',   branchLabel:'' },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#d97706', connType:'elbow', fromId:api, fromPort:'S', toId:cache, toPort:'N', connLabel:'read',  branchLabel:'' },
-        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#db2777', connType:'elbow', fromId:api, fromPort:'E', toId:q,     toPort:'W', connLabel:'enqueue',branchLabel:'' },
+        { id:cl,    type:'rounded', ...o( 80,   0), w:140, h:60,  fill:'#f1f5f9', stroke:'#334155', label:'Client',  fontSize:13 },
+        { id:api,   type:'api',     ...o( 75, 140), w:150, h:65,  fill:'#ede9fe', stroke:'#7c3aed', label:'',        fontSize:13 },
+        { id:db,    type:'db',      ...o(-80, 300), w: 90, h:110, fill:'#dbeafe', stroke:'#2563eb', label:'',        fontSize:13 },
+        { id:cache, type:'cache',   ...o( 95, 300), w:110, h:65,  fill:'#fef3c7', stroke:'#d97706', label:'',        fontSize:13 },
+        { id:q,     type:'queue',   ...o(270, 300), w:140, h:75,  fill:'#fce7f3', stroke:'#db2777', label:'',        fontSize:13 },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#334155', connType:'elbow', fromId:cl,  fromPort:'S', toId:api,   toPort:'N', connLabel:'HTTP',    branchLabel:'' },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#2563eb', connType:'elbow', fromId:api, fromPort:'S', toId:db,    toPort:'N', connLabel:'SQL',     branchLabel:'' },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#d97706', connType:'elbow', fromId:api, fromPort:'S', toId:cache, toPort:'N', connLabel:'read',    branchLabel:'' },
+        { id:crypto.randomUUID(), type:'connector', x:0,y:0,w:0,h:0, fill:'none', stroke:'#db2777', connType:'elbow', fromId:api, fromPort:'E', toId:q,     toPort:'W', connLabel:'enqueue', branchLabel:'' },
       );
     }
     if (!base.length) return;
