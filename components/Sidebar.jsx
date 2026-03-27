@@ -227,7 +227,7 @@ export default function Sidebar({
           <button
             className="ibtn"
             title="Wrap up day"
-            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%' }}
+            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%', filter: 'grayscale(1)' }}
             onClick={onWrapUp}
           >
             🌅
