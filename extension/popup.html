@@ -78,6 +78,10 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
         Focus
       </button>
+      <button class="tab" data-tab="meeting">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Meeting
+      </button>
     </div>
 
     <!-- ══════════ CAPTURE TAB ══════════ -->
@@ -464,6 +468,158 @@
         </div>
       </div>
     </div>
+
+    <!-- ══════════ MEETING TAB ══════════ -->
+    <div id="tab-meeting" class="tab-panel hidden">
+
+      <!-- Platform status bar -->
+      <div id="meeting-status-bar" class="meeting-status-bar">
+        <div id="meeting-platform-indicator" class="meeting-platform-indicator">
+          <span id="meeting-platform-dot" class="meeting-dot idle"></span>
+          <span id="meeting-platform-label">Checking for meeting…</span>
+        </div>
+        <button id="meeting-refresh-btn" class="btn-sm" title="Refresh detection" style="padding:3px 7px;font-size:10px;">↻</button>
+      </div>
+
+      <!-- Not on meeting -->
+      <div id="meeting-no-platform" class="form-body" style="text-align:center;padding:28px 16px;">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" style="opacity:.3;margin-bottom:10px;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <div style="font-weight:600;font-size:13px;margin-bottom:6px;">No active meeting detected</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.5;">Open Google Meet, Zoom, or Teams<br>then click ↻ to detect.</div>
+        <div style="margin-top:14px;">
+          <button id="meeting-paste-btn" class="btn-sm" style="font-size:11px;">✍ Paste transcript manually</button>
+        </div>
+      </div>
+
+      <!-- On meeting platform -->
+      <div id="meeting-on-platform" class="form-body hidden">
+
+        <div class="form-section" style="display:flex;align-items:center;gap:8px;">
+          <button id="meeting-capture-btn" class="btn-primary" style="flex:1;font-size:12px;padding:8px 12px;">
+            <span id="meeting-capture-icon">▶</span>
+            <span id="meeting-capture-label"> Start Capture</span>
+          </button>
+          <button id="meeting-clear-btn" class="btn-sm" style="font-size:11px;" title="Clear transcript">🗑</button>
+        </div>
+
+        <!-- Live transcript -->
+        <div class="form-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
+            <div class="flabel" style="margin:0;">Live Transcript</div>
+            <span id="meeting-word-count" style="font-size:10px;color:var(--text3);">0 words</span>
+          </div>
+          <div id="meeting-transcript-box" class="meeting-transcript-box">
+            <span style="color:var(--text3);font-size:11px;">Start capture to see captions here…</span>
+          </div>
+          <div id="meeting-capture-hint" style="font-size:10px;color:var(--text3);margin-top:4px;display:none;">
+            💡 Enable captions in your meeting for best results
+          </div>
+        </div>
+
+        <!-- Workspace selector for tasks -->
+        <div class="form-section">
+          <label class="flabel">Push tasks to workspace</label>
+          <div class="custom-select">
+            <button class="cs-btn" id="meeting-ws-btn">
+              <span id="meeting-ws-label">Select workspace…</span>
+              <svg class="cs-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="cs-dropdown hidden" id="meeting-ws-dd"></div>
+            <input type="hidden" id="meeting-ws-val">
+          </div>
+        </div>
+
+        <!-- Analyze button -->
+        <div class="form-section">
+          <button id="meeting-analyze-btn" class="btn-primary" disabled style="width:100%;font-size:12px;padding:9px;">
+            ⚡ Analyze with AI
+          </button>
+          <div id="meeting-analyze-status" style="font-size:11px;color:var(--text3);text-align:center;margin-top:6px;display:none;"></div>
+        </div>
+
+        <!-- Results -->
+        <div id="meeting-results" class="hidden">
+
+          <!-- Tasks -->
+          <div class="form-section">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+              <div class="flabel" style="margin:0;">
+                📋 Tasks <span id="meeting-task-count" style="font-weight:400;color:var(--text3);"></span>
+              </div>
+              <button id="meeting-select-all" class="btn-sm" style="font-size:10px;padding:2px 7px;">Select all</button>
+            </div>
+            <div id="meeting-tasks-list"></div>
+          </div>
+
+          <!-- Decisions -->
+          <div id="meeting-decisions-section" class="form-section hidden">
+            <div class="flabel" style="margin-bottom:6px;">✅ Decisions</div>
+            <div id="meeting-decisions-list"></div>
+          </div>
+
+          <!-- Blockers -->
+          <div id="meeting-blockers-section" class="form-section hidden">
+            <div class="flabel" style="margin-bottom:6px;">🚧 Blockers</div>
+            <div id="meeting-blockers-list"></div>
+          </div>
+
+          <!-- Push button -->
+          <div class="form-section">
+            <button id="meeting-push-btn" class="btn-primary" style="width:100%;font-size:12px;padding:9px;">
+              ✚ Push selected tasks to Boardly
+            </button>
+            <div id="meeting-push-status" class="success-msg hidden" style="margin-top:6px;text-align:center;"></div>
+            <div id="meeting-push-error" class="err-msg" style="margin-top:6px;"></div>
+          </div>
+        </div>
+
+      </div><!-- /meeting-on-platform -->
+
+      <!-- Manual paste view -->
+      <div id="meeting-manual-view" class="form-body hidden">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:10px 14px 0;">
+          <button class="btn-sm" id="meeting-manual-back">← Back</button>
+          <span class="flabel" style="margin:0;">Paste Transcript</span>
+        </div>
+        <div class="form-section">
+          <textarea id="meeting-manual-text" class="finput ftextarea" rows="7" placeholder="Paste your meeting transcript here…"></textarea>
+        </div>
+        <div class="form-section">
+          <label class="flabel">Push tasks to workspace</label>
+          <div class="custom-select">
+            <button class="cs-btn" id="meeting-manual-ws-btn">
+              <span id="meeting-manual-ws-label">Select workspace…</span>
+              <svg class="cs-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="cs-dropdown hidden" id="meeting-manual-ws-dd"></div>
+            <input type="hidden" id="meeting-manual-ws-val">
+          </div>
+        </div>
+        <div class="form-section">
+          <button id="meeting-manual-analyze-btn" class="btn-primary" style="width:100%;font-size:12px;">⚡ Analyze with AI</button>
+          <div id="meeting-manual-status" style="font-size:11px;color:var(--text3);text-align:center;margin-top:6px;display:none;"></div>
+        </div>
+        <div id="meeting-manual-results" class="hidden">
+          <div class="form-section">
+            <div class="flabel" style="margin-bottom:6px;">📋 Tasks</div>
+            <div id="meeting-manual-tasks-list"></div>
+          </div>
+          <div id="meeting-manual-decisions-section" class="form-section hidden">
+            <div class="flabel" style="margin-bottom:6px;">✅ Decisions</div>
+            <div id="meeting-manual-decisions-list"></div>
+          </div>
+          <div id="meeting-manual-blockers-section" class="form-section hidden">
+            <div class="flabel" style="margin-bottom:6px;">🚧 Blockers</div>
+            <div id="meeting-manual-blockers-list"></div>
+          </div>
+          <div class="form-section">
+            <button id="meeting-manual-push-btn" class="btn-primary" style="width:100%;font-size:12px;">✚ Push selected tasks</button>
+            <div id="meeting-manual-push-status" class="success-msg hidden" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /tab-meeting -->
 
   </div><!-- /main-screen -->
 

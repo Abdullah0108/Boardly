@@ -31,6 +31,17 @@
       "matches": ["<all_urls>"],
       "js": ["content.js"],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/wc/*",
+        "https://*.zoom.us/j/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*"
+      ],
+      "js": ["modules/meeting-capture/capture.js"],
+      "run_at": "document_idle"
     }
   ],
   "declarative_net_request": {
@@ -44,7 +55,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["blocked.html", "blocked.js", "icons/*"],
+      "resources": ["blocked.html", "blocked.js", "icons/*", "modules/*"],
       "matches": ["<all_urls>"]
     }
   ]

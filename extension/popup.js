@@ -101,6 +101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireJournalTab();
   wireFilesTab();
   wireFocusTab();
+  wireMeetingTab();
   document.addEventListener('click', closeAllDropdowns);
 
   // 1. Check stored session
@@ -940,3 +941,622 @@ chrome.storage.onChanged.addListener((changes) => {
     loadUserData().then(() => showMain()).catch(() => {});
   }
 });
+
+// ─── Meeting Intelligence ──────────────────────────────────────────────────────
+const GEMINI_KEY = 'AIzaSyCoAikkY5IPoSsbnnnSZXBFm4h_HhqQ7yk';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+
+let meetingCapturing       = false;
+let meetingPlatform        = null;
+let meetingTabIdLocal      = null;
+let meetingPollInt         = null;
+let meetingResults         = null;
+let meetingManualResults   = null;
+let meetingSelectedTasks   = new Set();
+let meetingManualSelected  = new Set();
+
+// ── Gemini AI call ─────────────────────────────────────────────────────────────
+async function callGemini(transcript) {
+  const clean = transcript.replace(/\s+/g, ' ').trim();
+  const chunk = clean.slice(0, 24000);
+
+  const prompt = `You are a meeting assistant. Analyze this meeting transcript and extract actionable items.
+
+Return ONLY valid JSON in this exact format:
+{
+  "tasks": [
+    { "text": "task description", "assignee": "person name or null", "deadline": "YYYY-MM-DD or null", "priority": "high|medium|low", "confidence": 0.0-1.0 }
+  ],
+  "decisions": ["decision 1", "decision 2"],
+  "blockers": ["blocker 1", "blocker 2"],
+  "summary": "2-3 sentence meeting summary"
+}
+
+Rules:
+- Only extract clear, actionable tasks (not vague ideas)
+- Assignee must be a name mentioned in the transcript, or null
+- Deadline only if explicitly mentioned (e.g. "by Friday", "next week")
+- Priority: high if urgent/blocking, low if nice-to-have, medium otherwise
+- Confidence: how certain you are this is a real task (0.8+ = very confident)
+- Decisions: things the group agreed on
+- Blockers: things preventing progress
+
+Transcript:
+${chunk}`;
+
+  const body = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
+  };
+
+  const r = await fetch(`${GEMINI_URL}?key=${GEMINI_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  if (!r.ok) throw new Error('Gemini API error: ' + r.status);
+  const data = await r.json();
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+  // Extract JSON from markdown code block if present
+  const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})/);
+  if (!jsonMatch) throw new Error('No JSON in Gemini response');
+  return JSON.parse(jsonMatch[1]);
+}
+
+// ── Send message to meeting tab ────────────────────────────────────────────────
+function sendToMeetingTab(payload, cb) {
+  chrome.runtime.sendMessage(
+    { type: 'MEETING_RELAY', tabId: meetingTabIdLocal, payload },
+    (res) => { if (cb) cb(res); }
+  );
+}
+
+// ── Detect meeting tab ─────────────────────────────────────────────────────────
+function detectMeetingTab(cb) {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (!tab) { cb(null); return; }
+    const url = tab.url || '';
+    const isMeeting =
+      url.includes('meet.google.com') ||
+      url.includes('zoom.us/wc') || url.includes('zoom.us/j') ||
+      url.includes('teams.microsoft.com') || url.includes('teams.live.com');
+    if (isMeeting) {
+      meetingTabIdLocal = tab.id;
+      cb(tab);
+    } else {
+      // Check all tabs for a meeting
+      chrome.tabs.query({}, (allTabs) => {
+        const found = allTabs.find(t => {
+          const u = t.url || '';
+          return u.includes('meet.google.com') || u.includes('zoom.us/wc') ||
+                 u.includes('zoom.us/j') || u.includes('teams.microsoft.com') ||
+                 u.includes('teams.live.com');
+        });
+        if (found) {
+          meetingTabIdLocal = found.id;
+          cb(found);
+        } else {
+          cb(null);
+        }
+      });
+    }
+  });
+}
+
+// ── Update meeting status UI ───────────────────────────────────────────────────
+function updateMeetingStatusUI(tab) {
+  const dot        = document.getElementById('meeting-platform-dot');
+  const label      = document.getElementById('meeting-platform-label');
+  const noPanel    = document.getElementById('meeting-no-platform');
+  const onPanel    = document.getElementById('meeting-on-platform');
+  if (!dot) return;
+
+  if (!tab) {
+    dot.className = 'meeting-dot idle';
+    if (label)   label.textContent = 'No meeting detected';
+    if (noPanel) noPanel.classList.remove('hidden');
+    if (onPanel) onPanel.classList.add('hidden');
+    return;
+  }
+
+  const url = tab.url || '';
+  meetingPlatform =
+    url.includes('meet.google.com') ? 'Google Meet' :
+    url.includes('zoom.us')         ? 'Zoom' :
+    url.includes('teams.')          ? 'Microsoft Teams' : 'Meeting';
+
+  dot.className = meetingCapturing ? 'meeting-dot capturing' : 'meeting-dot detected';
+  if (label) label.textContent = (meetingCapturing ? 'Capturing — ' : 'Detected — ') + meetingPlatform;
+
+  if (noPanel) noPanel.classList.add('hidden');
+  if (onPanel) onPanel.classList.remove('hidden');
+
+  // Enable analyze button if there's any transcript
+  const analyzeBtn = document.getElementById('meeting-analyze-btn');
+  if (analyzeBtn) analyzeBtn.disabled = false;
+}
+
+// ── Poll transcript from content script ───────────────────────────────────────
+function pollMeetingTranscript() {
+  sendToMeetingTab({ type: 'MEETING_GET_TRANSCRIPT' }, (res) => {
+    if (!res || res.error) return;
+    const box = document.getElementById('meeting-transcript-box');
+    if (box && res.transcript) {
+      box.textContent = res.transcript;
+      box.scrollTop = box.scrollHeight;
+    }
+    const wc = document.getElementById('meeting-word-count');
+    if (wc) wc.textContent = (res.wordCount || 0) + ' words';
+    // Store for later analyze
+    box._transcript = res.transcript || '';
+  });
+}
+
+// ── Render meeting results (live transcript panel) ────────────────────────────
+function renderMeetingResults(data) {
+  meetingResults = data;
+  meetingSelectedTasks = new Set();
+
+  const resultsEl = document.getElementById('meeting-results');
+  if (!resultsEl) return;
+  resultsEl.classList.remove('hidden');
+
+  // Task count label
+  const countEl = document.getElementById('meeting-task-count');
+  if (countEl) countEl.textContent = data.tasks?.length ? `(${data.tasks.length})` : '';
+
+  // Tasks
+  const tasksList = document.getElementById('meeting-tasks-list');
+  if (tasksList) {
+    if (!data.tasks || !data.tasks.length) {
+      tasksList.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:6px 0;">No tasks found</div>';
+    } else {
+      tasksList.innerHTML = data.tasks.map((t, i) => {
+        const priClass = t.priority === 'high' ? 'high' : t.priority === 'low' ? 'low' : 'medium';
+        const conf = Math.round((t.confidence || 0.8) * 100);
+        const assigneePill = t.assignee
+          ? `<span class="meeting-task-pill assignee">${esc(t.assignee)}</span>` : '';
+        const deadlinePill = t.deadline
+          ? `<span class="meeting-task-pill deadline">${esc(t.deadline)}</span>` : '';
+        return `<div class="meeting-task-item selected" data-idx="${i}">
+          <input type="checkbox" class="meeting-task-cb" data-idx="${i}" checked>
+          <div class="meeting-task-body">
+            <div class="meeting-item-text task">${esc(t.text)}</div>
+            <div class="meeting-task-pills">
+              <span class="meeting-task-pill ${priClass}">${t.priority}</span>
+              ${assigneePill}${deadlinePill}
+              <span class="meeting-task-pill confidence">${conf}%</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      data.tasks.forEach((_, i) => meetingSelectedTasks.add(i));
+      tasksList.querySelectorAll('.meeting-task-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const idx = parseInt(cb.dataset.idx);
+          cb.checked ? meetingSelectedTasks.add(idx) : meetingSelectedTasks.delete(idx);
+          cb.closest('.meeting-task-item').classList.toggle('selected', cb.checked);
+        });
+      });
+    }
+  }
+
+  // Decisions
+  const decisionsSection = document.getElementById('meeting-decisions-section');
+  const decisionsList    = document.getElementById('meeting-decisions-list');
+  if (data.decisions?.length && decisionsSection && decisionsList) {
+    decisionsSection.classList.remove('hidden');
+    decisionsList.innerHTML = data.decisions.map(d =>
+      `<div class="meeting-item-text decision">${esc(d)}</div>`).join('');
+  }
+
+  // Blockers
+  const blockersSection = document.getElementById('meeting-blockers-section');
+  const blockersList    = document.getElementById('meeting-blockers-list');
+  if (data.blockers?.length && blockersSection && blockersList) {
+    blockersSection.classList.remove('hidden');
+    blockersList.innerHTML = data.blockers.map(b =>
+      `<div class="meeting-item-text blocker">${esc(b)}</div>`).join('');
+  }
+}
+
+// ── Render manual view results ────────────────────────────────────────────────
+function renderManualResults(data) {
+  meetingManualResults = data;
+  meetingManualSelected = new Set();
+
+  const resultsEl = document.getElementById('meeting-manual-results');
+  if (!resultsEl) return;
+  resultsEl.classList.remove('hidden');
+
+  const tasksList = document.getElementById('meeting-manual-tasks-list');
+  if (tasksList) {
+    if (!data.tasks?.length) {
+      tasksList.innerHTML = '<div style="font-size:11px;color:var(--text3);padding:6px 0;">No tasks found</div>';
+    } else {
+      tasksList.innerHTML = data.tasks.map((t, i) => {
+        const priClass = t.priority === 'high' ? 'high' : t.priority === 'low' ? 'low' : 'medium';
+        return `<div class="meeting-task-item selected" data-idx="${i}">
+          <input type="checkbox" class="meeting-task-cb" data-idx="${i}" checked>
+          <div class="meeting-task-body">
+            <div class="meeting-item-text task">${esc(t.text)}</div>
+            <div class="meeting-task-pills">
+              <span class="meeting-task-pill ${priClass}">${t.priority}</span>
+              ${t.assignee ? `<span class="meeting-task-pill assignee">${esc(t.assignee)}</span>` : ''}
+              ${t.deadline ? `<span class="meeting-task-pill deadline">${esc(t.deadline)}</span>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      data.tasks.forEach((_, i) => meetingManualSelected.add(i));
+      tasksList.querySelectorAll('.meeting-task-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const idx = parseInt(cb.dataset.idx);
+          cb.checked ? meetingManualSelected.add(idx) : meetingManualSelected.delete(idx);
+          cb.closest('.meeting-task-item').classList.toggle('selected', cb.checked);
+        });
+      });
+    }
+  }
+
+  const decisionsSection = document.getElementById('meeting-manual-decisions-section');
+  const decisionsList    = document.getElementById('meeting-manual-decisions-list');
+  if (data.decisions?.length && decisionsSection && decisionsList) {
+    decisionsSection.classList.remove('hidden');
+    decisionsList.innerHTML = data.decisions.map(d =>
+      `<div class="meeting-item-text decision">${esc(d)}</div>`).join('');
+  }
+
+  const blockersSection = document.getElementById('meeting-manual-blockers-section');
+  const blockersList    = document.getElementById('meeting-manual-blockers-list');
+  if (data.blockers?.length && blockersSection && blockersList) {
+    blockersSection.classList.remove('hidden');
+    blockersList.innerHTML = data.blockers.map(b =>
+      `<div class="meeting-item-text blocker">${esc(b)}</div>`).join('');
+  }
+}
+
+// ── Push tasks to Supabase ─────────────────────────────────────────────────────
+async function pushMeetingTasks(wsId, tasks) {
+  if (!session?.access_token) throw new Error('Not logged in');
+  const rows = tasks.map(t => ({
+    text:         t.text,
+    priority:     t.priority || 'medium',
+    workspace_id: wsId,
+    user_id:      session.user.id,
+    is_done:      false,
+  }));
+  const r = await fetch(`${SB_URL}/rest/v1/todos`, {
+    method: 'POST',
+    headers: {
+      ...api.headers(session.access_token),
+      'Prefer': 'return=minimal',
+    },
+    body: JSON.stringify(rows),
+  });
+  if (!r.ok) {
+    const err = await r.text();
+    throw new Error(err);
+  }
+}
+
+// ── Wire meeting tab ───────────────────────────────────────────────────────────
+function wireMeetingTab() {
+
+  // ── Detect when meeting tab is activated ──────────────────────────────────
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.tab === 'meeting') {
+        detectMeetingTab(updateMeetingStatusUI);
+        populateMeetingWsDropdowns();
+      }
+    });
+  });
+
+  // ── Refresh button ────────────────────────────────────────────────────────
+  const refreshBtn = document.getElementById('meeting-refresh-btn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => detectMeetingTab(updateMeetingStatusUI));
+  }
+
+  // ── Capture toggle (single button toggles start/stop) ─────────────────────
+  const captureBtn  = document.getElementById('meeting-capture-btn');
+  const captureIcon = document.getElementById('meeting-capture-icon');
+  const captureLabel = document.getElementById('meeting-capture-label');
+
+  if (captureBtn) {
+    captureBtn.addEventListener('click', () => {
+      if (!meetingCapturing) {
+        // Start capture
+        if (!meetingTabIdLocal) {
+          detectMeetingTab((tab) => {
+            if (!tab) { alert('No meeting tab found. Open Google Meet, Zoom, or Teams first.'); return; }
+            updateMeetingStatusUI(tab);
+            doStartCapture();
+          });
+        } else {
+          doStartCapture();
+        }
+      } else {
+        // Stop capture
+        sendToMeetingTab({ type: 'MEETING_STOP_CAPTURE' }, (res) => {
+          meetingCapturing = false;
+          if (meetingPollInt) { clearInterval(meetingPollInt); meetingPollInt = null; }
+          if (captureIcon)  captureIcon.textContent = '▶';
+          if (captureLabel) captureLabel.textContent = ' Start Capture';
+          captureBtn.classList.remove('btn-danger');
+
+          const dot   = document.getElementById('meeting-platform-dot');
+          const label = document.getElementById('meeting-platform-label');
+          if (dot)   dot.className = 'meeting-dot detected';
+          if (label) label.textContent = 'Stopped — ' + (meetingPlatform || 'Meeting');
+
+          // Update transcript box with final result
+          if (res?.transcript) {
+            const box = document.getElementById('meeting-transcript-box');
+            if (box) { box.textContent = res.transcript; box._transcript = res.transcript; }
+          }
+          const analyzeBtn = document.getElementById('meeting-analyze-btn');
+          if (analyzeBtn) analyzeBtn.disabled = false;
+        });
+      }
+    });
+  }
+
+  function doStartCapture() {
+    sendToMeetingTab({ type: 'MEETING_START_CAPTURE' }, (res) => {
+      if (!res || !res.ok) { alert('Could not start capture. Make sure captions are enabled.'); return; }
+      meetingCapturing = true;
+      if (captureIcon)  captureIcon.textContent = '⏹';
+      if (captureLabel) captureLabel.textContent = ' Stop Capture';
+      if (captureBtn)   captureBtn.classList.add('btn-danger');
+
+      const dot   = document.getElementById('meeting-platform-dot');
+      const label = document.getElementById('meeting-platform-label');
+      if (dot)   dot.className = 'meeting-dot capturing';
+      if (label) label.textContent = 'Capturing — ' + (meetingPlatform || 'Meeting');
+
+      if (meetingPollInt) clearInterval(meetingPollInt);
+      meetingPollInt = setInterval(pollMeetingTranscript, 1500);
+    });
+  }
+
+  // ── Clear transcript ──────────────────────────────────────────────────────
+  const clearBtn = document.getElementById('meeting-clear-btn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      sendToMeetingTab({ type: 'MEETING_CLEAR' }, () => {
+        const box = document.getElementById('meeting-transcript-box');
+        if (box) { box.textContent = ''; box._transcript = ''; }
+        const wc = document.getElementById('meeting-word-count');
+        if (wc) wc.textContent = '0 words';
+      });
+    });
+  }
+
+  // ── Select all tasks ──────────────────────────────────────────────────────
+  const selectAllBtn = document.getElementById('meeting-select-all');
+  if (selectAllBtn) {
+    selectAllBtn.addEventListener('click', () => {
+      document.querySelectorAll('#meeting-tasks-list .meeting-task-cb').forEach(cb => {
+        cb.checked = true;
+        const idx = parseInt(cb.dataset.idx);
+        meetingSelectedTasks.add(idx);
+        cb.closest('.meeting-task-item').classList.add('selected');
+      });
+    });
+  }
+
+  // ── Analyze (live transcript) ─────────────────────────────────────────────
+  const analyzeBtn = document.getElementById('meeting-analyze-btn');
+  if (analyzeBtn) {
+    analyzeBtn.addEventListener('click', async () => {
+      const box = document.getElementById('meeting-transcript-box');
+      const transcript = (box?._transcript || box?.textContent || '').trim();
+      if (!transcript || transcript.length < 20) {
+        alert('No transcript yet. Start capture during a meeting or paste a transcript manually.');
+        return;
+      }
+      const wsId = document.getElementById('meeting-ws-val')?.value || activeWsId;
+      analyzeBtn.textContent = '⏳ Analyzing…';
+      analyzeBtn.disabled = true;
+      const statusEl = document.getElementById('meeting-analyze-status');
+      if (statusEl) { statusEl.textContent = 'Calling Gemini AI…'; statusEl.style.display = 'block'; }
+
+      try {
+        const data = await callGemini(transcript);
+        renderMeetingResults(data);
+        if (statusEl) statusEl.style.display = 'none';
+
+        chrome.runtime.sendMessage({
+          type: 'MEETING_SAVE',
+          data: {
+            platform:   meetingPlatform || 'live',
+            transcript: transcript.slice(0, 5000),
+            tasks:      data.tasks || [],
+            decisions:  data.decisions || [],
+            blockers:   data.blockers || [],
+            summary:    data.summary || '',
+            savedAt:    new Date().toISOString(),
+          },
+        });
+      } catch (e) {
+        if (statusEl) { statusEl.textContent = 'Error: ' + e.message; statusEl.style.display = 'block'; }
+        else alert('AI analysis failed: ' + e.message);
+      } finally {
+        analyzeBtn.textContent = '⚡ Analyze with AI';
+        analyzeBtn.disabled = false;
+      }
+    });
+  }
+
+  // ── Push tasks (live results) ─────────────────────────────────────────────
+  const pushBtn = document.getElementById('meeting-push-btn');
+  if (pushBtn) {
+    pushBtn.addEventListener('click', async () => {
+      if (!meetingResults?.tasks) { alert('No results to push.'); return; }
+      const wsId = document.getElementById('meeting-ws-val')?.value || activeWsId;
+      if (!wsId) { alert('Please select a workspace first.'); return; }
+      const selected = meetingResults.tasks.filter((_, i) => meetingSelectedTasks.has(i));
+      if (!selected.length) { alert('No tasks selected.'); return; }
+
+      pushBtn.textContent = '⏳ Pushing…';
+      pushBtn.disabled = true;
+      const statusEl = document.getElementById('meeting-push-status');
+      const errEl    = document.getElementById('meeting-push-error');
+      if (errEl) errEl.textContent = '';
+
+      try {
+        await pushMeetingTasks(wsId, selected);
+        if (statusEl) {
+          statusEl.textContent = `✓ Pushed ${selected.length} task${selected.length > 1 ? 's' : ''} to Boardly`;
+          statusEl.classList.remove('hidden');
+          setTimeout(() => statusEl.classList.add('hidden'), 4000);
+        }
+      } catch (e) {
+        if (errEl) errEl.textContent = 'Failed: ' + e.message;
+        else alert('Failed: ' + e.message);
+      } finally {
+        pushBtn.textContent = '✚ Push selected tasks to Boardly';
+        pushBtn.disabled = false;
+      }
+    });
+  }
+
+  // ── Manual paste view ─────────────────────────────────────────────────────
+  const pasteBtn  = document.getElementById('meeting-paste-btn');
+  const manualView = document.getElementById('meeting-manual-view');
+  if (pasteBtn && manualView) {
+    pasteBtn.addEventListener('click', () => {
+      manualView.classList.remove('hidden');
+      document.getElementById('meeting-no-platform')?.classList.add('hidden');
+      document.getElementById('meeting-on-platform')?.classList.add('hidden');
+      populateMeetingWsDropdowns();
+    });
+  }
+
+  const manualBack = document.getElementById('meeting-manual-back');
+  if (manualBack) {
+    manualBack.addEventListener('click', () => {
+      if (manualView) manualView.classList.add('hidden');
+      detectMeetingTab(updateMeetingStatusUI);
+    });
+  }
+
+  // ── Analyze manual paste ──────────────────────────────────────────────────
+  const manualAnalyzeBtn = document.getElementById('meeting-manual-analyze-btn');
+  if (manualAnalyzeBtn) {
+    manualAnalyzeBtn.addEventListener('click', async () => {
+      const textArea = document.getElementById('meeting-manual-text');
+      const transcript = (textArea?.value || '').trim();
+      if (!transcript || transcript.length < 20) {
+        alert('Please paste a transcript first (at least 20 characters).');
+        return;
+      }
+      manualAnalyzeBtn.textContent = '⏳ Analyzing…';
+      manualAnalyzeBtn.disabled = true;
+      const statusEl = document.getElementById('meeting-manual-status');
+      if (statusEl) { statusEl.textContent = 'Calling Gemini AI…'; statusEl.style.display = 'block'; }
+
+      try {
+        const data = await callGemini(transcript);
+        renderManualResults(data);
+        if (statusEl) statusEl.style.display = 'none';
+
+        chrome.runtime.sendMessage({
+          type: 'MEETING_SAVE',
+          data: {
+            platform:   'manual',
+            transcript: transcript.slice(0, 5000),
+            tasks:      data.tasks || [],
+            decisions:  data.decisions || [],
+            blockers:   data.blockers || [],
+            summary:    data.summary || '',
+            savedAt:    new Date().toISOString(),
+          },
+        });
+      } catch (e) {
+        if (statusEl) { statusEl.textContent = 'Error: ' + e.message; statusEl.style.display = 'block'; }
+        else alert('AI analysis failed: ' + e.message);
+      } finally {
+        manualAnalyzeBtn.textContent = '⚡ Analyze with AI';
+        manualAnalyzeBtn.disabled = false;
+      }
+    });
+  }
+
+  // ── Push manual results ───────────────────────────────────────────────────
+  const manualPushBtn = document.getElementById('meeting-manual-push-btn');
+  if (manualPushBtn) {
+    manualPushBtn.addEventListener('click', async () => {
+      if (!meetingManualResults?.tasks) { alert('No results to push.'); return; }
+      const wsId = document.getElementById('meeting-manual-ws-val')?.value || activeWsId;
+      if (!wsId) { alert('Please select a workspace first.'); return; }
+      const selected = meetingManualResults.tasks.filter((_, i) => meetingManualSelected.has(i));
+      if (!selected.length) { alert('No tasks selected.'); return; }
+
+      manualPushBtn.textContent = '⏳ Pushing…';
+      manualPushBtn.disabled = true;
+      const statusEl = document.getElementById('meeting-manual-push-status');
+
+      try {
+        await pushMeetingTasks(wsId, selected);
+        if (statusEl) {
+          statusEl.textContent = `✓ Pushed ${selected.length} task${selected.length > 1 ? 's' : ''}`;
+          statusEl.classList.remove('hidden');
+          setTimeout(() => statusEl.classList.add('hidden'), 4000);
+        }
+      } catch (e) {
+        alert('Failed: ' + e.message);
+      } finally {
+        manualPushBtn.textContent = '✚ Push selected tasks';
+        manualPushBtn.disabled = false;
+      }
+    });
+  }
+
+  // ── Initial detection ─────────────────────────────────────────────────────
+  detectMeetingTab(updateMeetingStatusUI);
+}
+
+// ── Populate workspace dropdowns in meeting tab ────────────────────────────────
+function populateMeetingWsDropdowns() {
+  const ids = [
+    { btn: 'meeting-ws-btn', label: 'meeting-ws-label', val: 'meeting-ws-val', dd: 'meeting-ws-dd' },
+    { btn: 'meeting-manual-ws-btn', label: 'meeting-manual-ws-label', val: 'meeting-manual-ws-val', dd: 'meeting-manual-ws-dd' },
+  ];
+  ids.forEach(({ btn, label, val, dd }) => {
+    const btnEl   = document.getElementById(btn);
+    const labelEl = document.getElementById(label);
+    const valEl   = document.getElementById(val);
+    const ddEl    = document.getElementById(dd);
+    if (!btnEl || !ddEl) return;
+
+    // Set current workspace as default
+    if (activeWsId && !valEl?.value && memberships.length) {
+      const ws = memberships.find(m => m.workspace_id === activeWsId)?.workspace;
+      if (ws && labelEl) labelEl.textContent = ws.name;
+      if (valEl) valEl.value = activeWsId;
+    }
+
+    btnEl.onclick = (e) => {
+      e.stopPropagation();
+      ddEl.classList.toggle('hidden');
+      if (!ddEl.classList.contains('hidden')) {
+        ddEl.innerHTML = memberships.map(m =>
+          `<div class="cs-item" data-id="${m.workspace_id}">${esc(m.workspace?.name || m.workspace_id)}</div>`
+        ).join('') || '<div class="cs-item" style="color:var(--text3)">No workspaces</div>';
+        ddEl.querySelectorAll('.cs-item[data-id]').forEach(item => {
+          item.addEventListener('click', () => {
+            if (valEl)   valEl.value = item.dataset.id;
+            if (labelEl) labelEl.textContent = item.textContent;
+            ddEl.classList.add('hidden');
+          });
+        });
+      }
+    };
+  });
+}

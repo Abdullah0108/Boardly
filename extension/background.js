@@ -1,4 +1,6 @@
 // ── State ─────────────────────────────────────────────────────────────────────
+let meetingTabId = null; // tracks the active meeting tab
+
 let focusState = {
   active: false,
   sessionId: null,
@@ -73,6 +75,42 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ stats: result.focusStats || { sessions: [] } });
     });
     return true; // async
+  }
+  // ── Meeting Intelligence ───────────────────────────────────────────────────
+  else if (msg.type === 'MEETING_TAB_ACTIVE') {
+    // Content script on a meeting page announced itself
+    meetingTabId = sender.tab?.id || null;
+    sendResponse({ ok: true });
+  }
+  else if (msg.type === 'MEETING_RELAY') {
+    // Popup asks background to relay a message to the active meeting tab
+    const tabId = msg.tabId || meetingTabId;
+    if (!tabId) { sendResponse({ error: 'no_meeting_tab' }); return true; }
+    chrome.tabs.sendMessage(tabId, msg.payload, (res) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ error: chrome.runtime.lastError.message });
+      } else {
+        sendResponse(res);
+      }
+    });
+    return true;
+  }
+  else if (msg.type === 'MEETING_SAVE') {
+    // Save a processed meeting to storage for history
+    chrome.storage.local.get(['meetingHistory'], (result) => {
+      const history = result.meetingHistory || [];
+      history.unshift({ ...msg.data, id: Date.now() });
+      if (history.length > 50) history.length = 50;
+      chrome.storage.local.set({ meetingHistory: history });
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+  else if (msg.type === 'MEETING_GET_HISTORY') {
+    chrome.storage.local.get(['meetingHistory'], (result) => {
+      sendResponse({ history: result.meetingHistory || [] });
+    });
+    return true;
   }
   else if (msg.type === 'BOARDLY_AUTH') {
     // Auto-login: store full auth session from web app
