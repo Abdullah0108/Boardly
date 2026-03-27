@@ -37,12 +37,17 @@ export default function WhiteboardView({ workspace, user, member, allMembers, on
   const createBoard = async () => {
     const name = newName.trim() || 'Untitled Board';
     setCreating(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('whiteboard_boards')
       .insert({ workspace_id: wsId, name, created_by: user?.id })
       .select()
       .single();
     setCreating(false);
+    if (error) {
+      console.error('createBoard error:', error);
+      alert('Could not create board: ' + error.message);
+      return;
+    }
     if (data) {
       setBoards(prev => [data, ...prev]);
       setNewName('');
