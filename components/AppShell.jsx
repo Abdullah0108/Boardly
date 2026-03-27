@@ -25,6 +25,10 @@ import HabitsView        from '@/components/HabitsView';
 import WhiteboardView    from '@/components/whiteboard/WhiteboardView';
 import FocusMode         from '@/components/FocusMode';
 import Toast             from '@/components/Toast';
+import DailyWrapUp       from '@/components/DailyWrapUp';
+import DailyLogsView     from '@/components/DailyLogsView';
+import TeamDailyView     from '@/components/TeamDailyView';
+import YesterdayCard     from '@/components/YesterdayCard';
 import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
 import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
 
@@ -79,7 +83,7 @@ async function joinViaToken(token, u) {
 /* ─────────────────────────────────────────────────────────────
    Main AppShell
 ───────────────────────────────────────────────────────────── */
-const VALID_VIEWS = ['board', 'todos', 'journal', 'chat', 'files', 'wiki', 'time', 'calendar', 'dashboard', 'focus', 'habits', 'whiteboard'];
+const VALID_VIEWS = ['board', 'todos', 'journal', 'chat', 'files', 'wiki', 'time', 'calendar', 'dashboard', 'focus', 'habits', 'whiteboard', 'daily-logs', 'team-daily'];
 
 export default function AppShell() {
   const router        = useRouter();
@@ -177,6 +181,16 @@ export default function AppShell() {
   const [typingUsers,       setTypingUsers]       = useState([]);
   const [chatUnread,        setChatUnread]        = useState({});  // { [channelId]: count }
   const [todos,             setTodos]             = useState([]);  // shared ref for task conversion
+
+  // ── Daily Wrap-Up state
+  const [showWrapUp,        setShowWrapUp]        = useState(false);
+  const [wrapUpDoneToday,   setWrapUpDoneToday]   = useState(false);
+  const [yesterdaySummary,  setYesterdaySummary]  = useState(null);
+  const [yesterdayPlan,     setYesterdayPlan]     = useState(null);
+  const [showYesterdayCard, setShowYesterdayCard] = useState(false);
+  const lastActivityRef    = useRef(Date.now());
+  const wrapUpShownRef     = useRef(false);
+  const INACTIVITY_MS      = 12 * 60 * 1000; // 12 minutes
 
   /* ── Derived from memberships + activeWsId ── */
   const activeMembership = memberships.find((m) => m.workspace?.id === activeWsId);
@@ -883,6 +897,63 @@ export default function AppShell() {
     return () => { supabase.removeChannel(channel); };
   }, [activeWsId]);
 
+  /* ── Daily Wrap-Up: inactivity trigger + yesterday card ── */
+  useEffect(() => {
+    if (!user || !activeWsId) return;
+
+    // Fetch yesterday's summary + plan on load
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yDate = yesterday.toISOString().slice(0, 10);
+    const today  = new Date().toISOString().slice(0, 10);
+
+    // Check if already done today
+    supabase
+      .from('daily_summaries')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('workspace_id', activeWsId)
+      .eq('date', today)
+      .maybeSingle()
+      .then(({ data }) => { if (data) setWrapUpDoneToday(true); });
+
+    // Fetch yesterday's data for the "Yesterday → Today" card
+    Promise.all([
+      supabase.from('daily_summaries').select('*').eq('user_id', user.id).eq('workspace_id', activeWsId).eq('date', yDate).maybeSingle(),
+      supabase.from('daily_plans').select('*').eq('user_id', user.id).eq('workspace_id', activeWsId).eq('date', today).maybeSingle(),
+    ]).then(([{ data: sum }, { data: plan }]) => {
+      if (sum || plan) {
+        setYesterdaySummary(sum);
+        setYesterdayPlan(plan);
+        const dismissed = sessionStorage.getItem('yesterday_card_dismissed');
+        if (!dismissed) setShowYesterdayCard(true);
+      }
+    });
+
+    // Inactivity detection — show prompt after 12 min if after 4pm
+    const resetActivity = () => { lastActivityRef.current = Date.now(); };
+    window.addEventListener('mousemove', resetActivity, { passive: true });
+    window.addEventListener('keydown',   resetActivity, { passive: true });
+    window.addEventListener('click',     resetActivity, { passive: true });
+
+    const inactivityTimer = setInterval(() => {
+      const hour = new Date().getHours();
+      if (!wrapUpShownRef.current && !wrapUpDoneToday && hour >= 16) {
+        if (Date.now() - lastActivityRef.current > INACTIVITY_MS) {
+          wrapUpShownRef.current = true;
+          setShowWrapUp(true);
+        }
+      }
+    }, 60000);
+
+    return () => {
+      window.removeEventListener('mousemove', resetActivity);
+      window.removeEventListener('keydown',   resetActivity);
+      window.removeEventListener('click',     resetActivity);
+      clearInterval(inactivityTimer);
+    };
+  }, [user?.id, activeWsId]);
+
   /* ── Workspace switcher ── */
   const switchWorkspace = (wsId) => {
     if (typeof window !== 'undefined') localStorage.setItem('orbit_active_ws', wsId);
@@ -1073,6 +1144,7 @@ export default function AppShell() {
         chatUnread={chatUnread}
         activeTimer={activeTimer}
         focusSession={focusSession}
+        onWrapUp={() => setShowWrapUp(true)}
       />
 
       <div className="main">
@@ -1092,7 +1164,7 @@ export default function AppShell() {
             </button>
           )}
           <span className="topbar-title">
-            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : view === 'calendar' ? 'Calendar' : view === 'focus' ? 'Focus' : view === 'habits' ? 'Habits' : view === 'whiteboard' ? 'Whiteboard' : 'Board'}
+            {view === 'todos' ? 'My Tasks' : view === 'journal' ? 'Journal' : view === 'files' ? 'Files' : view === 'chat' ? 'Chat' : view === 'wiki' ? 'Wiki' : view === 'time' ? 'Time' : view === 'dashboard' ? 'Dashboard' : view === 'calendar' ? 'Calendar' : view === 'focus' ? 'Focus' : view === 'habits' ? 'Habits' : view === 'whiteboard' ? 'Whiteboard' : view === 'daily-logs' ? 'Daily Logs' : view === 'team-daily' ? 'Team Activity' : 'Board'}
           </span>
           {view === 'board' && activeTeam && <span className="topbar-team">{activeTeam.name}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 6 }}>
@@ -1217,14 +1289,35 @@ export default function AppShell() {
             tickets={tickets}
           />
         ) : view === 'dashboard' ? (
-          <DashboardView
+          <div style={{ height: '100%', overflowY: 'auto' }}>
+            {showYesterdayCard && (
+              <div style={{ padding: '20px 20px 0' }}>
+                <YesterdayCard
+                  summary={yesterdaySummary}
+                  plan={yesterdayPlan}
+                  onStartDay={() => setShowYesterdayCard(false)}
+                  onDismiss={() => { sessionStorage.setItem('yesterday_card_dismissed', '1'); setShowYesterdayCard(false); }}
+                />
+              </div>
+            )}
+            <DashboardView
+              workspaceId={activeWsId}
+              userId={user?.id}
+              member={member}
+              allMembers={allMembers}
+              allTeams={allTeams}
+              teamMemberLinks={teamMemberLinks}
+              timeEntries={timeEntries}
+            />
+          </div>
+        ) : view === 'daily-logs' ? (
+          <DailyLogsView user={user} workspaceId={activeWsId} />
+        ) : view === 'team-daily' ? (
+          <TeamDailyView
+            user={user}
             workspaceId={activeWsId}
-            userId={user?.id}
             member={member}
             allMembers={allMembers}
-            allTeams={allTeams}
-            teamMemberLinks={teamMemberLinks}
-            timeEntries={timeEntries}
           />
         ) : view === 'time' ? (
           <TimeTrackerView
@@ -1422,6 +1515,23 @@ export default function AppShell() {
       )}
 
       {toast && <Toast msg={toast.msg} err={toast.err} onDone={() => setToast(null)} />}
+
+      {/* Daily Wrap-Up prompt / modal */}
+      {showWrapUp && !wrapUpDoneToday && (
+        <DailyWrapUp
+          user={user}
+          workspaceId={activeWsId}
+          member={member}
+          timeEntries={timeEntries}
+          onClose={() => setShowWrapUp(false)}
+          onDone={() => {
+            setShowWrapUp(false);
+            setWrapUpDoneToday(true);
+            wrapUpShownRef.current = true;
+            setToast({ msg: 'Day wrapped up! See you tomorrow. 🌙', err: false });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,472 @@
+/* ─────────────────────────────────────────────────────────────────
+   Orbit Board Extension — Popup Styles
+   Dark theme: jet black / off-white, matches the web app aesthetic
+───────────────────────────────────────────────────────────────── */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:       #0f0f0f;
+  --surface:  #1a1a1a;
+  --surface2: #222222;
+  --surface3: #2a2a2a;
+  --border:   rgba(255,255,255,0.08);
+  --border2:  rgba(255,255,255,0.14);
+  --text:     #F5F5F2;
+  --text2:    #a8a8a4;
+  --text3:    #555550;
+  --accent:   #F5F5F2;
+  --red:      #c0392b;
+  --green:    #1a7a42;
+  --sans:     -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono:     'SF Mono', 'Fira Code', monospace;
+  --radius:   9px;
+}
+
+html, body {
+  width: 380px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+body::-webkit-scrollbar { width: 3px; }
+body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 10px; }
+
+.hidden { display: none !important; }
+
+/* ─────────────────────────────────────────────────────────────────
+   Loading
+───────────────────────────────────────────────────────────────── */
+.loading-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 220px;
+}
+
+.load-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.load-spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─────────────────────────────────────────────────────────────────
+   Logo / Brand
+───────────────────────────────────────────────────────────────── */
+.logo-mark {
+  width: 32px; height: 32px;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 800;
+  flex-shrink: 0;
+}
+.logo-mark.sm { width: 24px; height: 24px; font-size: 12px; border-radius: 7px; }
+
+.logo-text { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.logo-text.sm { font-size: 13px; }
+.logo-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+
+/* ─────────────────────────────────────────────────────────────────
+   Login screen
+───────────────────────────────────────────────────────────────── */
+.screen { display: flex; flex-direction: column; }
+
+.login-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 18px 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Top bar
+───────────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.topbar-left { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+
+.user-email {
+  font-size: 11px;
+  color: var(--text3);
+  font-family: var(--mono);
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-ghost-sm {
+  padding: 4px 10px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: none;
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .14s;
+}
+.btn-ghost-sm:hover { color: var(--text); border-color: var(--border2); background: var(--surface2); }
+
+/* ─────────────────────────────────────────────────────────────────
+   Tabs
+───────────────────────────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tab {
+  flex: 1;
+  padding: 10px 4px;
+  border: none;
+  background: none;
+  color: var(--text3);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color .15s, border-color .15s;
+  letter-spacing: -.01em;
+}
+.tab:hover  { color: var(--text2); }
+.tab.active { color: var(--text); border-bottom-color: var(--text); }
+
+/* ─────────────────────────────────────────────────────────────────
+   Form body + sections
+───────────────────────────────────────────────────────────────── */
+.form-body { padding-bottom: 4px; }
+
+.form-section { padding: 8px 14px 0; }
+
+.flabel {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 6px;
+}
+
+.hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text3); }
+.req  { color: var(--red); }
+
+.finput {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 9px 11px;
+  outline: none;
+  transition: border-color .14s, box-shadow .14s;
+  appearance: none;
+}
+.finput:focus { border-color: rgba(255,255,255,.3); box-shadow: 0 0 0 3px rgba(255,255,255,.04); }
+.finput::placeholder { color: var(--text3); }
+
+.ftextarea {
+  resize: vertical;
+  min-height: 52px;
+  font-family: var(--sans);
+  line-height: 1.55;
+}
+
+.ferr {
+  font-size: 11px;
+  color: var(--red);
+  margin-top: 4px;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Custom Select
+───────────────────────────────────────────────────────────────── */
+.custom-select { position: relative; }
+
+.cs-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 9px 11px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .14s;
+}
+.cs-btn:hover { border-color: rgba(255,255,255,.22); }
+.cs-btn.open  { border-color: rgba(255,255,255,.3); border-radius: var(--radius) var(--radius) 0 0; }
+.cs-btn .cs-chevron { flex-shrink: 0; color: var(--text3); transition: transform .15s; }
+.cs-btn.open .cs-chevron { transform: rotate(180deg); }
+
+.cs-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0; right: 0;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,.3);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  z-index: 100;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.cs-dropdown::-webkit-scrollbar { width: 3px; }
+.cs-dropdown::-webkit-scrollbar-thumb { background: var(--border2); }
+
+.cs-item {
+  padding: 8px 11px;
+  font-size: 12.5px;
+  color: var(--text2);
+  cursor: pointer;
+  transition: background .1s, color .1s;
+}
+.cs-item:hover    { background: var(--surface2); color: var(--text); }
+.cs-item.selected { color: var(--text); font-weight: 600; }
+
+/* ─────────────────────────────────────────────────────────────────
+   Screenshot area
+───────────────────────────────────────────────────────────────── */
+.screenshot-area {
+  border: 1px dashed var(--border2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.shot-ph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--text3);
+  font-size: 11.5px;
+  padding: 20px;
+  text-align: center;
+}
+
+.screenshot-wrap { position: relative; width: 100%; line-height: 0; }
+.screenshot-wrap img { width: 100%; display: block; border-radius: calc(var(--radius) - 1px); }
+#crop-canvas { position: absolute; top: 0; left: 0; cursor: crosshair; }
+
+.shot-btns {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Priority row
+───────────────────────────────────────────────────────────────── */
+.pri-row { display: flex; gap: 5px; }
+
+.pri-btn {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text3);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .14s;
+  letter-spacing: -.01em;
+}
+.pri-btn:hover { background: var(--surface2); color: var(--text2); }
+
+.pri-btn.active { background: var(--surface3); color: var(--text); border-color: var(--border2); }
+.pri-btn[data-priority="low"].active    { background: #0f2e1c; border-color: #1a7a42; color: #4ade80; }
+.pri-btn[data-priority="medium"].active { background: #2a1f00; border-color: #9a6800; color: #fbbf24; }
+.pri-btn[data-priority="high"].active   { background: #2a0a08; border-color: #c0392b; color: #f87171; }
+
+/* ─────────────────────────────────────────────────────────────────
+   Buttons
+───────────────────────────────────────────────────────────────── */
+.btn-primary {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity .15s;
+  letter-spacing: -.01em;
+}
+.btn-primary:hover    { opacity: .88; }
+.btn-primary:disabled { opacity: .4; cursor: default; }
+
+.btn-sm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .14s;
+  white-space: nowrap;
+}
+.btn-sm:hover    { background: var(--surface2); color: var(--text); }
+.btn-sm:disabled { opacity: .4; cursor: default; }
+.btn-danger-sm   { color: var(--red); border-color: rgba(192,57,43,.3); }
+.btn-danger-sm:hover { background: rgba(192,57,43,.1); }
+.btn-attach      { border-style: dashed; width: 100%; justify-content: center; margin-top: 6px; }
+.btn-attach:hover { border-color: rgba(255,255,255,.3); }
+
+/* ─────────────────────────────────────────────────────────────────
+   Journal attachment preview
+───────────────────────────────────────────────────────────────── */
+.att-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.att-preview-item {
+  position: relative;
+  display: inline-block;
+}
+
+.att-preview-img {
+  width: 52px; height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  display: block;
+}
+
+.att-preview-file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text2);
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.att-preview-remove {
+  position: absolute;
+  top: -4px; right: -4px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  border: none;
+  font-size: 9px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+}
+
+.upload-status { font-size: 11px; color: var(--text3); margin-top: 5px; }
+
+/* ─────────────────────────────────────────────────────────────────
+   Footer
+───────────────────────────────────────────────────────────────── */
+.form-footer {
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky;
+  bottom: 0;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   Messages
+───────────────────────────────────────────────────────────────── */
+.err-msg {
+  padding: 0 14px;
+  font-size: 11.5px;
+  color: var(--red);
+  min-height: 16px;
+  margin-top: 8px;
+}
+
+.success-msg {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: #0c2218;
+  border: 1px solid #1a7a42;
+  color: #4ade80;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Login fields */
+.screen.hidden + .screen:not(.hidden) .field { padding: 0 18px; margin-bottom: 12px; }
+.screen > .field { padding: 0 18px; margin-bottom: 12px; }
+.screen > .btn-primary { margin: 14px 18px 0; width: calc(100% - 36px); }
+.screen > .err-msg { padding: 6px 18px; }

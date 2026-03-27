@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard, IconDailyLog, IconTeamActivity } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -30,6 +30,7 @@ export default function Sidebar({
   chatUnread,
   activeTimer,
   focusSession,
+  onWrapUp,
 }) {
   const isDark = member?.settings?.theme === 'dark';
   const totalUnread = Object.values(chatUnread || {}).reduce((s, n) => s + n, 0);
@@ -177,6 +178,24 @@ export default function Sidebar({
           <IconWhiteboard size={18} />
           <span className="nav-label">Whiteboard</span>
         </button>
+        <button
+          className={`nav-btn${view === 'daily-logs' ? ' active' : ''}`}
+          onClick={() => { setView('daily-logs'); onClose(); }}
+          title="Daily Logs"
+        >
+          <IconDailyLog size={18} />
+          <span className="nav-label">Daily Logs</span>
+        </button>
+        {(member?.is_founder || member?.permission_level === 'manager') && (
+          <button
+            className={`nav-btn${view === 'team-daily' ? ' active' : ''}`}
+            onClick={() => { setView('team-daily'); onClose(); }}
+            title="Team Activity"
+          >
+            <IconTeamActivity size={18} />
+            <span className="nav-label">Team Activity</span>
+          </button>
+        )}
       </nav>
 
       {/* Bottom: avatar + icon actions */}
@@ -204,6 +223,16 @@ export default function Sidebar({
         >
           <Avatar name={member?.full_name || user?.email} color={avatarColor} src={member?.settings?.avatar ?? null} size={32} />
         </button>
+        {onWrapUp && (
+          <button
+            className="ibtn"
+            title="Wrap up day"
+            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%' }}
+            onClick={onWrapUp}
+          >
+            🌅
+          </button>
+        )}
         <button
           className="ibtn"
           title="Sign out"

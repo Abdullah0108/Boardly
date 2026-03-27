@@ -24,64 +24,83 @@
   let pollTimer   = null;
 
   // ── Caption selectors per platform ─────────────────────────────────────────
+  // Google Meet uses obfuscated class names that change — use multiple strategies
   const SELECTORS = {
     meet: {
-      // 2024 Google Meet caption selectors (multiple fallbacks)
       text: [
-        '.nMcdL9b span',
-        '.bj4p3b span',
-        '[jsname="tgaKEf"] span',
-        '.CNusmb span',
-        '.iTTPOb .f0n9Jb',
-        '.TBMuR .f0n9Jb',
+        // 2025 selectors (most specific first)
+        '[jsname="tgaKEf"]',
+        '[data-message-text]',
+        '.nMcdL9b',
+        '.bj4p3b',
+        '.CNusmb',
+        '.iTTPOb',
+        // ARIA-based fallbacks (most robust)
+        '[aria-live="polite"]',
+        '[aria-live="assertive"]',
+        // Generic last resort
+        '[jscontroller] [aria-live]',
       ],
       speaker: [
-        '.zs7s8d',
-        '.NWpY1d',
-        '[data-sender-id]',
+        '.zs7s8d', '.NWpY1d', '[data-sender-id]',
+        '[jsname="r4nke"]', '.cS7aqe',
       ],
     },
     zoom: {
       text: [
         '.caption__paragraph',
         '.sharee-container__caption-text',
-        '[aria-live="polite"] span',
         '.live-transcription-subtitle',
+        '[aria-live="polite"]',
+        '[aria-live="assertive"]',
+        '.zm-caption-container',
+        '[class*="caption"]',
       ],
       speaker: [
         '.caption__paragraph-name',
         '.live-transcription-speaker-name',
+        '[class*="speaker"]',
       ],
     },
     teams: {
       text: [
-        '.fui-ChatMessage__body span',
-        '.ui-chat__message-body',
         '[data-tid="caption-text"]',
         '.transcript-item-text',
-        '[class*="caption"] span',
-        '[class*="transcript"] span',
+        '.fui-ChatMessage__body',
+        '[aria-live="polite"]',
+        '[aria-live="assertive"]',
+        '[class*="caption"]',
+        '[class*="transcript"]',
       ],
       speaker: [
         '[data-tid="message-author-name"]',
         '.fui-ChatMessage__authorName',
         '[class*="caption-speaker"]',
+        '[class*="speaker-name"]',
       ],
     },
   };
 
   function trySelect(selectors) {
     for (const sel of selectors) {
-      const el = document.querySelector(sel);
-      if (el) return el;
+      try {
+        const el = document.querySelector(sel);
+        if (el && el.textContent.trim()) return el;
+      } catch (e) {}
     }
     return null;
   }
 
   function trySelectAll(selectors) {
     for (const sel of selectors) {
-      const els = document.querySelectorAll(sel);
-      if (els.length) return els;
+      try {
+        const els = document.querySelectorAll(sel);
+        if (els.length) {
+          // Filter to only elements with actual text content
+          const filtered = [...els].filter(el => el.textContent.trim().length > 0);
+          if (filtered.length) return filtered;
+        }
+      } catch (e) {}
     }
     return [];
   }
@@ -94,10 +113,14 @@
     const textEls = trySelectAll(sels.text);
     if (!textEls.length) return null;
 
-    let text = '';
-    textEls.forEach(el => { text += ' ' + el.textContent.trim(); });
-    text = text.trim();
-    if (!text) return null;
+    // Use the element with the most text content (most likely the caption)
+    let best = textEls[0];
+    textEls.forEach(el => {
+      if (el.textContent.trim().length > best.textContent.trim().length) best = el;
+    });
+
+    const text = best.textContent.trim();
+    if (!text || text.length < 2) return null;
 
     const speakerEl = trySelect(sels.speaker);
     const speaker = speakerEl ? speakerEl.textContent.trim() : '';

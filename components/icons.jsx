@@ -658,3 +658,20 @@ export const IconHabit = ({ size = 14 }) => (
     <circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/>
   </svg>
 );
+
+export const IconDailyLog = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 7v5l3 3"/>
+    <path d="M7 3.5 Q12 1 17 3.5" strokeWidth="1.5"/>
+  </svg>
+);
+
+export const IconTeamActivity = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="9" cy="7" r="3"/>
+    <path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
+    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+    <path d="M21 21v-2a4 4 0 0 0-3-3.87"/>
+  </svg>
+);

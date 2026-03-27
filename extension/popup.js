@@ -14,7 +14,7 @@ let isDragging  = false;
 
 let taskMode     = 'todo';  // 'todo' | 'ticket'
 let taskPriority = 'none';
-let taskShotAtt  = null;    // { dataUrl, name }
+let taskShotAtts = [];      // [{ dataUrl, name }] — multi-screenshot array
 let journalAtts  = [];      // [{ url, name, type }] — uploaded URLs
 let journalShotAtt = null;
 
@@ -247,6 +247,8 @@ function buildAllWorkspaceDropdowns() {
     setDropdownVal('journal-ws-val', 'journal-ws-label', first.value, first.label);
     setDropdownVal('files-ws-val',   'files-ws-label',   first.value, first.label);
   }
+  // Also build meeting workspace dropdowns now that memberships are loaded
+  populateMeetingWsDropdowns();
 }
 
 function buildTeamDropdown() {
@@ -483,10 +485,7 @@ function wireTasksTab() {
   );
 
   $('task-attach-shot').addEventListener('click', () => {
-    const shot = getActiveShot();
-    if (!shot) { show('task-no-shot'); return; }
-    hide('task-no-shot');
-    attachShotToTask();
+    captureAndAddScreenshot();
   });
 
   // Static status dropdown
@@ -495,22 +494,74 @@ function wireTasksTab() {
   $('task-submit-btn').addEventListener('click', submitTask);
 }
 
-function attachShotToTask() {
-  const shot = getActiveShot();
-  if (!shot) return;
-  taskShotAtt = { dataUrl: shot, name: 'screenshot.png' };
+// ── Capture screenshot from active tab and add to list ────────────────────────
+function captureAndAddScreenshot() {
+  if (taskShotAtts.length >= 5) {
+    show('task-no-shot');
+    $('task-no-shot').textContent = 'Max 5 screenshots per task';
+    setTimeout(() => { hide('task-no-shot'); }, 2000);
+    return;
+  }
+  const btn = $('task-attach-shot');
+  btn.disabled = true;
+  btn.textContent = 'Capturing…';
+  // Capture the currently active tab (not the popup itself)
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tabId = tabs[0]?.id;
+    if (!tabId) {
+      // Fall back to extension's own capture mechanism
+      const shot = getActiveShot();
+      if (shot) {
+        addShotToTask(shot);
+      } else {
+        show('task-no-shot');
+        $('task-no-shot').textContent = 'Screenshot failed — try again';
+      }
+      btn.disabled = false;
+      btn.textContent = 'Capture Screenshot';
+      return;
+    }
+    chrome.tabs.captureVisibleTab(tabs[0].windowId, { format: 'png', quality: 90 }, (dataUrl) => {
+      btn.disabled = false;
+      btn.textContent = 'Capture Screenshot';
+      if (chrome.runtime.lastError || !dataUrl) {
+        // Try existing shot as fallback
+        const shot = getActiveShot();
+        if (shot) { addShotToTask(shot); }
+        else {
+          show('task-no-shot');
+          $('task-no-shot').textContent = 'Screenshot failed — try again';
+          setTimeout(() => hide('task-no-shot'), 2500);
+        }
+        return;
+      }
+      hide('task-no-shot');
+      addShotToTask(dataUrl);
+    });
+  });
+}
+
+function addShotToTask(dataUrl) {
+  if (taskShotAtts.length >= 5) return;
+  const idx = taskShotAtts.length;
+  taskShotAtts.push({ dataUrl, name: `screenshot-${idx + 1}.png` });
   renderTaskShotPreview();
 }
 
 function renderTaskShotPreview() {
   const strip = $('task-shot-preview');
-  if (!taskShotAtt) { strip.innerHTML = ''; return; }
-  strip.innerHTML = `
+  if (!taskShotAtts.length) { strip.innerHTML = ''; return; }
+  strip.innerHTML = taskShotAtts.map((att, i) => `
     <div class="att-preview-item">
-      <img class="att-preview-img" src="${taskShotAtt.dataUrl}" title="screenshot">
-      <button class="att-preview-remove" id="task-shot-remove">×</button>
-    </div>`;
-  $('task-shot-remove').addEventListener('click', () => { taskShotAtt = null; renderTaskShotPreview(); });
+      <img class="att-preview-img" src="${att.dataUrl}" title="screenshot ${i + 1}">
+      <button class="att-preview-remove" data-idx="${i}">×</button>
+    </div>`).join('');
+  strip.querySelectorAll('.att-preview-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      taskShotAtts.splice(parseInt(btn.dataset.idx), 1);
+      renderTaskShotPreview();
+    });
+  });
 }
 
 async function submitTask() {
@@ -532,20 +583,26 @@ async function submitTask() {
 
   try {
     const desc = $('task-desc').value.trim();
-    let shotUrl = null;
-    if (taskShotAtt?.dataUrl) {
-      shotUrl = await api.upload('screenshots', taskShotAtt.dataUrl, session.user.id, 'png', 'image/png').catch(() => null);
-    }
+
+    // Upload all screenshots
+    const shotUrls = await Promise.all(
+      taskShotAtts.map((att, i) =>
+        api.upload('screenshots', att.dataUrl, session.user.id, 'png', 'image/png').catch(() => null)
+      )
+    );
+    const validShots = shotUrls.filter(Boolean);
+    const shotMd = validShots.map((url, i) => `![screenshot ${i+1}](${url})`).join('\n');
+    const attachments = validShots.map((url, i) => ({ url, name: `screenshot-${i+1}.png`, type: 'image/png' }));
 
     if (taskMode === 'todo') {
-      const fullDesc = desc + (shotUrl ? `\n\n![screenshot](${shotUrl})` : '');
+      const fullDesc = desc + (shotMd ? `\n\n${shotMd}` : '');
       await api.post('todos', {
         user_id: session.user.id, workspace_id: wsId,
         text: title, description: fullDesc,
-        priority: taskPriority, is_done: false, attachments: [],
+        priority: taskPriority, is_done: false, attachments,
       });
     } else {
-      const fullDesc = desc + (shotUrl ? `\n\n![screenshot](${shotUrl})` : '');
+      const fullDesc = desc + (shotMd ? `\n\n${shotMd}` : '');
       const teamId     = $('task-team-val').value;
       const assigneeId = $('task-assignee-val').value;
       await api.post('tickets', {
@@ -554,7 +611,7 @@ async function submitTask() {
         assignee: assigneeId, priority: taskPriority,
         status: $('task-status-val').value || 'todo',
         created_by: session.user.id, due_date: null,
-        comments: [], attachments: shotUrl ? [{ url: shotUrl, name: 'screenshot.png', type: 'image/png' }] : [],
+        comments: [], attachments,
       });
       // Notify assignee
       if (assigneeId !== session.user.id) {
@@ -569,7 +626,7 @@ async function submitTask() {
 
     // Reset
     $('task-title').value = ''; $('task-desc').value = '';
-    taskShotAtt = null; taskPriority = 'none';
+    taskShotAtts = []; taskPriority = 'none';
     renderTaskShotPreview();
     document.querySelectorAll('.pri-btn').forEach(b => b.classList.toggle('active', b.dataset.priority === 'none'));
     show('task-success'); setTimeout(() => hide('task-success'), 3000);
@@ -944,7 +1001,7 @@ chrome.storage.onChanged.addListener((changes) => {
 
 // ─── Meeting Intelligence ──────────────────────────────────────────────────────
 const GEMINI_KEY = 'AIzaSyCoAikkY5IPoSsbnnnSZXBFm4h_HhqQ7yk';
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
 let meetingCapturing       = false;
 let meetingPlatform        = null;
@@ -1524,39 +1581,13 @@ function wireMeetingTab() {
 
 // ── Populate workspace dropdowns in meeting tab ────────────────────────────────
 function populateMeetingWsDropdowns() {
-  const ids = [
-    { btn: 'meeting-ws-btn', label: 'meeting-ws-label', val: 'meeting-ws-val', dd: 'meeting-ws-dd' },
-    { btn: 'meeting-manual-ws-btn', label: 'meeting-manual-ws-label', val: 'meeting-manual-ws-val', dd: 'meeting-manual-ws-dd' },
-  ];
-  ids.forEach(({ btn, label, val, dd }) => {
-    const btnEl   = document.getElementById(btn);
-    const labelEl = document.getElementById(label);
-    const valEl   = document.getElementById(val);
-    const ddEl    = document.getElementById(dd);
-    if (!btnEl || !ddEl) return;
-
-    // Set current workspace as default
-    if (activeWsId && !valEl?.value && memberships.length) {
-      const ws = memberships.find(m => m.workspace_id === activeWsId)?.workspace;
-      if (ws && labelEl) labelEl.textContent = ws.name;
-      if (valEl) valEl.value = activeWsId;
-    }
-
-    btnEl.onclick = (e) => {
-      e.stopPropagation();
-      ddEl.classList.toggle('hidden');
-      if (!ddEl.classList.contains('hidden')) {
-        ddEl.innerHTML = memberships.map(m =>
-          `<div class="cs-item" data-id="${m.workspace_id}">${esc(m.workspace?.name || m.workspace_id)}</div>`
-        ).join('') || '<div class="cs-item" style="color:var(--text3)">No workspaces</div>';
-        ddEl.querySelectorAll('.cs-item[data-id]').forEach(item => {
-          item.addEventListener('click', () => {
-            if (valEl)   valEl.value = item.dataset.id;
-            if (labelEl) labelEl.textContent = item.textContent;
-            ddEl.classList.add('hidden');
-          });
-        });
-      }
-    };
-  });
+  const items = memberships.map(m => ({ value: m.workspace?.id || m.workspace_id, label: m.workspace?.name || m.workspace_id }));
+  buildDropdown('meeting-ws-btn',        'meeting-ws-dd',        'meeting-ws-val',        'meeting-ws-label',        items, 'Select workspace…', () => {});
+  buildDropdown('meeting-manual-ws-btn', 'meeting-manual-ws-dd', 'meeting-manual-ws-val', 'meeting-manual-ws-label', items, 'Select workspace…', () => {});
+  // Auto-select active workspace
+  if (activeWsId && items.length) {
+    const current = items.find(i => i.value === activeWsId) || items[0];
+    setDropdownVal('meeting-ws-val',        'meeting-ws-label',        current.value, current.label);
+    setDropdownVal('meeting-manual-ws-val', 'meeting-manual-ws-label', current.value, current.label);
+  }
 }
