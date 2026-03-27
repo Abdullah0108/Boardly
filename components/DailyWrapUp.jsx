@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { IconWrapUp } from '@/components/icons';
+import { IconWrapUp, IconCheckSquare, IconEdit2, IconLightbulb, IconTimer } from '@/components/icons';
 
 /* ─── helpers ─── */
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -256,7 +256,7 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
               {/* Completed tasks */}
               <div className="wrapup-section">
                 <div className="wrapup-section-label">
-                  <span>✅</span> Tasks completed today
+                  <IconCheckSquare size={13} /> Tasks completed today
                 </div>
                 {completedTodos.length === 0 && manualEntries.length === 0 ? (
                   <div className="wrapup-empty-hint">No tasks marked done today yet</div>
@@ -303,18 +303,16 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
 
               {/* Focus time */}
               {todayFocusMin > 0 && (
-                <div className="wrapup-section wrapup-focus-banner">
-                  <span className="wrapup-focus-icon">⏱️</span>
-                  <span>
-                    You logged <strong>{fmtMin(todayFocusMin)}</strong> of work today
-                  </span>
+                <div className="wrapup-focus-banner">
+                  <IconTimer size={14} />
+                  <span>You logged <strong>{fmtMin(todayFocusMin)}</strong> of work today</span>
                 </div>
               )}
 
               {/* Reflection */}
               <div className="wrapup-section">
                 <div className="wrapup-section-label">
-                  <span>📝</span> Reflection
+                  <IconEdit2 size={13} /> Reflection
                   <span className="wrapup-optional-tag">optional</span>
                 </div>
                 <textarea
@@ -374,7 +372,7 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
               {pendingTodos.length > 0 && (
                 <div className="wrapup-section wrapup-suggestions">
                   <div className="wrapup-section-label">
-                    <span>💡</span> You have {pendingTodos.length} pending task{pendingTodos.length > 1 ? 's' : ''} — add to tomorrow?
+                    <IconLightbulb size={13} /> You have {pendingTodos.length} pending task{pendingTodos.length > 1 ? 's' : ''} — add to tomorrow?
                   </div>
                   <div className="wrapup-suggestion-list">
                     {pendingTodos.slice(0, 5).map((t) => {

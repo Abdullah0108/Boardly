@@ -693,3 +693,10 @@ export const IconMailbox = ({ size = 48 }) => (
     <path d="M20 12v6"/>
   </svg>
 );
+
+export const IconLightbulb = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 18h6M10 22h4"/>
+    <path d="M12 2a7 7 0 0 1 5 11.9c-.6.7-1 1.5-1 2.1H8c0-.6-.4-1.4-1-2.1A7 7 0 0 1 12 2z"/>
+  </svg>
+);
