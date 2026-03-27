@@ -104,6 +104,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   wireMeetingTab();
   document.addEventListener('click', closeAllDropdowns);
 
+  // Restore persisted screenshots immediately (survive popup close/reopen)
+  restoreTaskShots();
+
   // 1. Check stored session
   const stored = await chrome.storage.local.get(['boardlySession', 'boardlyAuth', 'customSites']);
   blockedSites = stored.customSites || defaultSites();
@@ -495,6 +498,8 @@ function wireTasksTab() {
 }
 
 // ── Capture screenshot from active tab and add to list ────────────────────────
+// Strategy: ask background to capture (background survives popup close),
+// store result in session storage, then restore when popup reopens.
 function captureAndAddScreenshot() {
   if (taskShotAtts.length >= 5) {
     show('task-no-shot');
@@ -505,39 +510,18 @@ function captureAndAddScreenshot() {
   const btn = $('task-attach-shot');
   btn.disabled = true;
   btn.textContent = 'Capturing…';
-  // Capture the currently active tab (not the popup itself)
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    const tabId = tabs[0]?.id;
-    if (!tabId) {
-      // Fall back to extension's own capture mechanism
-      const shot = getActiveShot();
-      if (shot) {
-        addShotToTask(shot);
-      } else {
-        show('task-no-shot');
-        $('task-no-shot').textContent = 'Screenshot failed — try again';
-      }
-      btn.disabled = false;
-      btn.textContent = 'Capture Screenshot';
+
+  chrome.runtime.sendMessage({ type: 'CAPTURE_TAB' }, (res) => {
+    btn.disabled = false;
+    btn.textContent = 'Capture Screenshot';
+    if (chrome.runtime.lastError || !res?.dataUrl) {
+      show('task-no-shot');
+      $('task-no-shot').textContent = 'Screenshot failed — make sure a page is open';
+      setTimeout(() => hide('task-no-shot'), 3000);
       return;
     }
-    chrome.tabs.captureVisibleTab(tabs[0].windowId, { format: 'png', quality: 90 }, (dataUrl) => {
-      btn.disabled = false;
-      btn.textContent = 'Capture Screenshot';
-      if (chrome.runtime.lastError || !dataUrl) {
-        // Try existing shot as fallback
-        const shot = getActiveShot();
-        if (shot) { addShotToTask(shot); }
-        else {
-          show('task-no-shot');
-          $('task-no-shot').textContent = 'Screenshot failed — try again';
-          setTimeout(() => hide('task-no-shot'), 2500);
-        }
-        return;
-      }
-      hide('task-no-shot');
-      addShotToTask(dataUrl);
-    });
+    hide('task-no-shot');
+    addShotToTask(res.dataUrl);
   });
 }
 
@@ -545,20 +529,48 @@ function addShotToTask(dataUrl) {
   if (taskShotAtts.length >= 5) return;
   const idx = taskShotAtts.length;
   taskShotAtts.push({ dataUrl, name: `screenshot-${idx + 1}.png` });
+  saveTaskShots();
+  renderTaskShotPreview();
+}
+
+// Persist screenshots to session storage so they survive popup close/reopen
+function saveTaskShots() {
+  try {
+    chrome.storage.session.set({ taskShotAtts });
+  } catch (e) {}
+}
+
+function restoreTaskShots(cb) {
+  try {
+    chrome.storage.session.get(['taskShotAtts'], (res) => {
+      if (res.taskShotAtts?.length) {
+        taskShotAtts = res.taskShotAtts;
+        renderTaskShotPreview();
+      }
+      if (cb) cb();
+    });
+  } catch (e) { if (cb) cb(); }
+}
+
+function clearTaskShots() {
+  taskShotAtts = [];
+  try { chrome.storage.session.remove('taskShotAtts'); } catch (e) {}
   renderTaskShotPreview();
 }
 
 function renderTaskShotPreview() {
   const strip = $('task-shot-preview');
+  if (!strip) return;
   if (!taskShotAtts.length) { strip.innerHTML = ''; return; }
   strip.innerHTML = taskShotAtts.map((att, i) => `
     <div class="att-preview-item">
-      <img class="att-preview-img" src="${att.dataUrl}" title="screenshot ${i + 1}">
+      <img class="att-preview-img" src="${att.dataUrl}" title="screenshot ${i + 1}" style="max-width:60px;max-height:44px;object-fit:cover;border-radius:4px;">
       <button class="att-preview-remove" data-idx="${i}">×</button>
     </div>`).join('');
   strip.querySelectorAll('.att-preview-remove').forEach(btn => {
     btn.addEventListener('click', () => {
       taskShotAtts.splice(parseInt(btn.dataset.idx), 1);
+      saveTaskShots();
       renderTaskShotPreview();
     });
   });
@@ -626,8 +638,7 @@ async function submitTask() {
 
     // Reset
     $('task-title').value = ''; $('task-desc').value = '';
-    taskShotAtts = []; taskPriority = 'none';
-    renderTaskShotPreview();
+    clearTaskShots(); taskPriority = 'none';
     document.querySelectorAll('.pri-btn').forEach(b => b.classList.toggle('active', b.dataset.priority === 'none'));
     show('task-success'); setTimeout(() => hide('task-success'), 3000);
     loadMyTasks();

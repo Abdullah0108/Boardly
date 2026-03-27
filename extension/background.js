@@ -76,6 +76,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     });
     return true; // async
   }
+  // ── Tab screenshot capture (background survives popup close) ──────────────
+  else if (msg.type === 'CAPTURE_TAB') {
+    // Find the last focused non-popup window and capture it
+    chrome.windows.getLastFocused({ populate: true }, (win) => {
+      if (!win) { sendResponse({ error: 'no_window' }); return; }
+      const activeTab = win.tabs?.find(t => t.active);
+      if (!activeTab) { sendResponse({ error: 'no_tab' }); return; }
+      chrome.tabs.captureVisibleTab(win.id, { format: 'png', quality: 90 }, (dataUrl) => {
+        if (chrome.runtime.lastError || !dataUrl) {
+          sendResponse({ error: chrome.runtime.lastError?.message || 'capture_failed' });
+        } else {
+          sendResponse({ dataUrl });
+        }
+      });
+    });
+    return true; // async
+  }
   // ── Meeting Intelligence ───────────────────────────────────────────────────
   else if (msg.type === 'MEETING_TAB_ACTIVE') {
     // Content script on a meeting page announced itself
