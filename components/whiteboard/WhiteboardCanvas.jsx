@@ -334,6 +334,27 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
       if (data) {
         const els = data.map(dbToEl);
         setElements(els); setHistory([els]); setHistIdx(0);
+        // Auto-fit after a frame so the SVG has its dimensions
+        const shapes = els.filter(e => e.type !== 'connector');
+        if (shapes.length > 0) {
+          requestAnimationFrame(() => {
+            const svg = svgRef.current;
+            if (!svg) return;
+            const { width, height } = svg.getBoundingClientRect();
+            const minX = Math.min(...shapes.map(e => e.x));
+            const minY = Math.min(...shapes.map(e => e.y));
+            const maxX = Math.max(...shapes.map(e => e.x + e.w));
+            const maxY = Math.max(...shapes.map(e => e.y + e.h));
+            const pad = 80;
+            const z = Math.min(5, Math.min(
+              (width  - pad * 2) / Math.max(maxX - minX, 1),
+              (height - pad * 2) / Math.max(maxY - minY, 1)
+            ));
+            const z2 = Math.max(0.05, Math.min(z, 1.5));
+            setPan({ x: pad - minX * z2, y: pad - minY * z2 });
+            setZoom(z2);
+          });
+        }
       }
     });
   }, [board?.id]);
