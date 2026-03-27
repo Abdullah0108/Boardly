@@ -345,9 +345,9 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
                         ref={(el) => { planInputRefs.current[idx] = el; }}
                         className="wrapup-plan-input"
                         placeholder={
-                          idx === 0 ? 'What's the first thing tomorrow?' :
-                          idx === 1 ? 'Anything important to remember?' :
-                          'Add more…'
+                          idx === 0 ? "What's the first thing tomorrow?" :
+                          idx === 1 ? "Anything important to remember?" :
+                          "Add more…"
                         }
                         value={item.text}
                         onChange={(e) => updatePlanItem(idx, e.target.value)}
