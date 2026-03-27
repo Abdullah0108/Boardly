@@ -937,8 +937,7 @@ export default function AppShell() {
     window.addEventListener('click',     resetActivity, { passive: true });
 
     const inactivityTimer = setInterval(() => {
-      const hour = new Date().getHours();
-      if (!wrapUpShownRef.current && !wrapUpDoneToday && hour >= 16) {
+      if (!wrapUpShownRef.current && !wrapUpDoneToday) {
         if (Date.now() - lastActivityRef.current > INACTIVITY_MS) {
           wrapUpShownRef.current = true;
           setShowWrapUp(true);
@@ -1189,6 +1188,15 @@ export default function AppShell() {
               <span>{fmtElapsed(timerElapsed)}</span>
             </button>
           )}
+          {/* Wrap Up Day */}
+          <button
+            className="ibtn"
+            onClick={() => setShowWrapUp(true)}
+            title="Wrap up your day"
+            style={{ fontSize: 16, padding: '4px 8px', borderRadius: 8 }}
+          >
+            🌅
+          </button>
           {/* Bell */}
           <button
             className="ibtn notif-bell"
