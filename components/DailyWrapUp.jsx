@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
+import { IconWrapUp } from '@/components/icons';
 
 /* ─── helpers ─── */
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -203,7 +204,7 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
     return (
       <div className="wrapup-prompt">
         <div className="wrapup-prompt-left">
-          <span className="wrapup-prompt-icon">🌅</span>
+          <span className="wrapup-prompt-icon"><IconWrapUp size={22} /></span>
           <div>
             <div className="wrapup-prompt-title">Before you go</div>
             <div className="wrapup-prompt-sub">Want to quickly wrap up your day?</div>
@@ -229,7 +230,7 @@ export default function DailyWrapUp({ user, workspaceId, member, timeEntries = [
         {/* Header */}
         <div className="wrapup-header">
           <div className="wrapup-header-left">
-            <span className="wrapup-header-icon">{step === 'wrapup' ? '🌅' : '🌙'}</span>
+            <span className="wrapup-header-icon"><IconWrapUp size={22} /></span>
             <div>
               <div className="wrapup-header-title">
                 {step === 'wrapup' ? 'Daily Wrap-Up' : 'Plan Tomorrow'}

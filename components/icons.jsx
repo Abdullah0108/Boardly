@@ -675,3 +675,21 @@ export const IconTeamActivity = ({ size = 14 }) => (
     <path d="M21 21v-2a4 4 0 0 0-3-3.87"/>
   </svg>
 );
+
+export const IconWrapUp = ({ size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3v1M4.22 5.22l.7.7M2 12h1M4.22 18.78l.7-.7M12 20v1M18.36 18.07l.71.71M22 12h-1M18.36 5.93l.71-.71"/>
+    <path d="M5 16a7 7 0 0 1 14 0"/>
+    <line x1="3" y1="19" x2="21" y2="19"/>
+  </svg>
+);
+
+export const IconMailbox = ({ size = 48 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2v-3"/>
+    <path d="M2 10h20"/>
+    <path d="M7 15h4"/>
+    <circle cx="17" cy="15" r="3"/>
+    <path d="M20 12v6"/>
+  </svg>
+);

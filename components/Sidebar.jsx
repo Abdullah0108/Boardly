@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard, IconDailyLog, IconTeamActivity } from '@/components/icons';
+import { Settings, LogOut, Palette, Moon, Sun, OrbitLogo, X, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard, IconDailyLog, IconTeamActivity, IconWrapUp } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -227,10 +227,10 @@ export default function Sidebar({
           <button
             className="ibtn"
             title="Wrap up day"
-            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%', filter: 'grayscale(1)' }}
+            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%' }}
             onClick={onWrapUp}
           >
-            🌅
+            <IconWrapUp size={18} />
           </button>
         )}
         <button

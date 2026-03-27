@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import Avatar from '@/components/Avatar';
+import { IconMailbox } from '@/components/icons';
 
 const fmtDate = (d) => {
   if (!d) return '';
@@ -109,7 +110,7 @@ export default function TeamDailyView({ user, workspaceId, member, allMembers })
         <div className="tda-loading"><div className="spinner" /> Loading…</div>
       ) : summaries.length === 0 ? (
         <div className="tda-empty">
-          <div className="tda-empty-icon">📭</div>
+          <div className="tda-empty-icon"><IconMailbox size={52} /></div>
           <div className="tda-empty-title">No wrap-ups for {fmtDate(filterDate)}</div>
           <div className="tda-empty-sub">Team members haven't submitted a wrap-up for this day yet.</div>
         </div>

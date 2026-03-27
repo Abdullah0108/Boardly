@@ -29,7 +29,7 @@ import DailyWrapUp       from '@/components/DailyWrapUp';
 import DailyLogsView     from '@/components/DailyLogsView';
 import TeamDailyView     from '@/components/TeamDailyView';
 import YesterdayCard     from '@/components/YesterdayCard';
-import { Plus, SearchI, Bell, Menu, Settings } from '@/components/icons';
+import { Plus, SearchI, Bell, Menu, Settings, IconWrapUp } from '@/components/icons';
 import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
 
 /* ─────────────────────────────────────────────────────────────
@@ -1193,9 +1193,9 @@ export default function AppShell() {
             className="ibtn"
             onClick={() => setShowWrapUp(true)}
             title="Wrap up your day"
-            style={{ fontSize: 16, padding: '4px 8px', borderRadius: 8, filter: 'grayscale(1)' }}
+            style={{ padding: '4px 8px', borderRadius: 8 }}
           >
-            🌅
+            <IconWrapUp size={16} />
           </button>
           {/* Bell */}
           <button
