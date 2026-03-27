@@ -164,7 +164,7 @@ input[type="date"].finput::-webkit-calendar-picker-indicator { opacity: .45; cur
 /* ── APP LAYOUT ── */
 .app { display: flex; height: 100vh; overflow: hidden; }
 .sidebar {
-  width: 68px; flex-shrink: 0;
+  width: 82px; flex-shrink: 0;
   background: var(--surface);
   border-right: 1px solid var(--border);
   display: flex; flex-direction: column;
@@ -954,7 +954,7 @@ html, body { height: 100%; }
 
 /* Tablet (≤ 960px) */
 @media (max-width: 960px) {
-  .sidebar { width: 68px; }
+  .sidebar { width: 82px; }
   .column { width: 248px; }
   .search-input { width: 110px; }
 }
