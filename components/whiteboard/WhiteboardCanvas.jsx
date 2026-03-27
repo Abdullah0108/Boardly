@@ -60,31 +60,43 @@ function connPath(conn, elemMap) {
   if (!from || !to) return { d: '', from: { x: 0, y: 0 }, to: { x: 0, y: 0 } };
 
   let d;
+  // arrowPre = the point just before `to` so we get the correct last-segment direction
+  let arrowPre = from;
   switch (conn.connType) {
     case 'straight':
       d = `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
+      arrowPre = from;
       break;
     case 'curved': {
       const dx = to.x - from.x;
       d = `M ${from.x} ${from.y} C ${from.x + dx * 0.5} ${from.y} ${to.x - dx * 0.5} ${to.y} ${to.x} ${to.y}`;
+      // approximate last tangent: from control point 2 to end
+      arrowPre = { x: to.x - dx * 0.5, y: to.y };
       break;
     }
-    default: {
+    default: { // elbow
       const mx = (from.x + to.x) / 2;
       d = `M ${from.x} ${from.y} L ${mx} ${from.y} L ${mx} ${to.y} L ${to.x} ${to.y}`;
+      // last segment is vertical into `to` from {mx, to.y} — but if mx===to.x it's a straight line
+      arrowPre = { x: mx, y: to.y };
     }
   }
-  return { d, from, to };
+  return { d, from, to, arrowPre };
 }
 
-function arrowHead(from, to) {
-  if (!from || !to) return '';
-  const dx = to.x - from.x, dy = to.y - from.y;
+// Solid filled arrowhead — uses last-segment direction
+function arrowHead(arrowPre, to) {
+  if (!arrowPre || !to) return '';
+  const dx = to.x - arrowPre.x, dy = to.y - arrowPre.y;
   const len = Math.hypot(dx, dy);
-  if (len < 1) return '';
+  if (len < 0.5) return '';
   const ux = dx / len, uy = dy / len;
-  const s = 9;
-  return `M ${to.x - ux*s - uy*s*0.5} ${to.y - uy*s + ux*s*0.5} L ${to.x} ${to.y} L ${to.x - ux*s + uy*s*0.5} ${to.y - uy*s - ux*s*0.5}`;
+  const L = 11, W = 5; // length, half-width
+  const ax = to.x - ux * L - uy * W;
+  const ay = to.y - uy * L + ux * W;
+  const bx = to.x - ux * L + uy * W;
+  const by = to.y - uy * L - ux * W;
+  return `M ${ax} ${ay} L ${to.x} ${to.y} L ${bx} ${by} Z`;
 }
 
 function snap(v) { return Math.round(v / GRID) * GRID; }
@@ -1007,15 +1019,21 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
 
             {/* Connectors */}
             {connectors.map(conn => {
-              const { d, from, to } = connPath(conn, elemMap);
+              const { d, from, to, arrowPre } = connPath(conn, elemMap);
               const isSel = sel.has(conn.id);
-              const ah = arrowHead(from, to);
+              const connColor = isSel ? '#3b82f6' : (conn.stroke || '#334155');
+              const ah = arrowHead(arrowPre, to);
               const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
               return (
                 <g key={conn.id} onMouseDown={e => { e.stopPropagation(); setSelected(new Set([conn.id])); }} style={{ cursor: 'pointer' }}>
-                  <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
-                  <path d={d} fill="none" stroke={isSel ? '#3b82f6' : (conn.stroke || '#334155')} strokeWidth={isSel ? 2.5 : 1.5} />
-                  {ah && <path d={ah} fill="none" stroke={isSel ? '#3b82f6' : (conn.stroke || '#334155')} strokeWidth={isSel ? 2.5 : 1.5} strokeLinecap="round" strokeLinejoin="round" />}
+                  {/* Wide invisible hit area */}
+                  <path d={d} fill="none" stroke="transparent" strokeWidth={16} />
+                  {/* Selection glow */}
+                  {isSel && <path d={d} fill="none" stroke="#93c5fd" strokeWidth={5} strokeLinecap="round" />}
+                  {/* Line */}
+                  <path d={d} fill="none" stroke={connColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                  {/* Solid filled arrowhead */}
+                  {ah && <path d={ah} fill={connColor} stroke={connColor} strokeWidth={1} strokeLinejoin="round" />}
                   {conn.connLabel && (
                     <g>
                       <rect x={mid.x - conn.connLabel.length * 3.5 - 4} y={mid.y - 11} width={conn.connLabel.length * 7 + 8} height={15} rx={3} fill="white" fillOpacity={0.92} />
@@ -1054,11 +1072,25 @@ export default function WhiteboardCanvas({ board, user, member, allMembers, onBa
             {/* Connector drawing preview */}
             {connDraw && (() => {
               const { startPt: f, endPt: t, connType } = connDraw;
-              let d;
-              if (connType === 'straight') d = `M ${f.x} ${f.y} L ${t.x} ${t.y}`;
-              else if (connType === 'curved') { const dx = t.x - f.x; d = `M ${f.x} ${f.y} C ${f.x + dx*0.5} ${f.y} ${t.x - dx*0.5} ${t.y} ${t.x} ${t.y}`; }
-              else { const mx = (f.x + t.x) / 2; d = `M ${f.x} ${f.y} L ${mx} ${f.y} L ${mx} ${t.y} L ${t.x} ${t.y}`; }
-              return <path d={d} fill="none" stroke="#3b82f6" strokeWidth={1.5} strokeDasharray="5,3" style={{ pointerEvents:'none' }} />;
+              let d, pre = f;
+              if (connType === 'straight') {
+                d = `M ${f.x} ${f.y} L ${t.x} ${t.y}`; pre = f;
+              } else if (connType === 'curved') {
+                const dx = t.x - f.x;
+                d = `M ${f.x} ${f.y} C ${f.x + dx*0.5} ${f.y} ${t.x - dx*0.5} ${t.y} ${t.x} ${t.y}`;
+                pre = { x: t.x - dx*0.5, y: t.y };
+              } else {
+                const mx = (f.x + t.x) / 2;
+                d = `M ${f.x} ${f.y} L ${mx} ${f.y} L ${mx} ${t.y} L ${t.x} ${t.y}`;
+                pre = { x: mx, y: t.y };
+              }
+              const ah = arrowHead(pre, t);
+              return (
+                <g style={{ pointerEvents:'none' }}>
+                  <path d={d} fill="none" stroke="#3b82f6" strokeWidth={1.5} strokeDasharray="5,3" />
+                  {ah && <path d={ah} fill="#3b82f6" stroke="#3b82f6" strokeWidth={1} strokeLinejoin="round" />}
+                </g>
+              );
             })()}
 
             {/* Draw preview rect */}
