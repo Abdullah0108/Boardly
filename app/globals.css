@@ -5056,7 +5056,7 @@ html, body { height: 100%; }
   position: relative; transition: background .16s; padding: 0;
 }
 .ln-feat-toggle.on { background: var(--ln-text); }
-.ln-feat-toggle-locked { cursor: default; background: var(--ln-text); opacity: .5; pointer-events: none; }
+.ln-feat-toggle-locked { cursor: default; background: #0a0a0a; opacity: 1; pointer-events: none; }
 .ln-feat-toggle-thumb {
   position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
   border-radius: 50%; background: #fff; transition: left .16s;
