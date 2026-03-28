@@ -4999,3 +4999,78 @@ html, body { height: 100%; }
 .tda-lock { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 80px 20px; text-align: center; gap: 8px; }
 .tda-lock-title { font-size: 17px; font-weight: 600; color: var(--text); }
 .tda-lock-sub   { font-size: 13px; color: var(--text3); }
+
+/* ══════════════════════════════════════════════════════════════
+   UPGRADE PROMPT — shown in main content area for locked views
+══════════════════════════════════════════════════════════════ */
+.upgrade-prompt {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 60px 28px; text-align: center; gap: 14px;
+}
+.upgrade-prompt-icon {
+  width: 60px; height: 60px; border-radius: 16px; border: 1px solid var(--border2);
+  background: var(--surface2); color: var(--text3);
+  display: flex; align-items: center; justify-content: center; margin-bottom: 4px;
+}
+.upgrade-prompt-heading {
+  font-size: 18px; font-weight: 700; letter-spacing: -.02em;
+  color: var(--text); max-width: 380px; line-height: 1.35;
+}
+.upgrade-prompt-desc {
+  font-size: 13px; color: var(--text2); line-height: 1.65; max-width: 340px;
+}
+.upgrade-prompt-price {
+  font-size: 13px; color: var(--text3);
+}
+.upgrade-prompt-link {
+  display: inline-flex; align-items: center; padding: 9px 20px;
+  border-radius: 9px; background: var(--text); color: var(--bg);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+  transition: opacity .14s, transform .12s; margin-top: 6px;
+}
+.upgrade-prompt-link:hover { opacity: .84; transform: translateY(-1px); }
+
+/* ══════════════════════════════════════════════════════════════
+   PRICING PAGE — Custom plan builder
+══════════════════════════════════════════════════════════════ */
+.ln-plans-grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 860px) {
+  .ln-plans-grid-3 { grid-template-columns: 1fr 1fr; }
+  .ln-custom-card { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) { .ln-plans-grid-3 { grid-template-columns: 1fr; } }
+
+.ln-custom-card { border-style: dashed; }
+
+.ln-feat-section-label {
+  font-size: 10px; font-weight: 700; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--ln-text3); margin-bottom: 8px;
+}
+.ln-feat-list { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+.ln-feat-row { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
+.ln-feat-row-core { opacity: .55; }
+
+.ln-feat-toggle {
+  flex-shrink: 0; width: 34px; height: 18px; border-radius: 100px;
+  border: none; background: var(--ln-border2); cursor: pointer;
+  position: relative; transition: background .16s; padding: 0;
+}
+.ln-feat-toggle.on { background: var(--ln-text); }
+.ln-feat-toggle-locked { cursor: default; background: var(--ln-text); opacity: .5; pointer-events: none; }
+.ln-feat-toggle-thumb {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: #fff; transition: left .16s;
+  box-shadow: 0 1px 3px rgba(0,0,0,.2);
+}
+.ln-feat-toggle.on .ln-feat-toggle-thumb,
+.ln-feat-toggle-locked .ln-feat-toggle-thumb { left: 18px; }
+
+.ln-feat-name { flex: 1; font-size: 13px; font-weight: 500; color: var(--ln-text2); }
+.ln-feat-price { font-size: 12px; color: var(--ln-text3); font-family: var(--mono); flex-shrink: 0; }
+
+.ln-custom-total {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 14px 0 0; margin-top: 8px; border-top: 1px solid var(--ln-border);
+  font-size: 13px; font-weight: 600; color: var(--ln-text2);
+}
+.ln-custom-total-price { font-size: 20px; font-weight: 800; letter-spacing: -.03em; color: var(--ln-text); }

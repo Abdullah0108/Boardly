@@ -31,6 +31,8 @@ import TeamDailyView     from '@/components/TeamDailyView';
 import YesterdayCard     from '@/components/YesterdayCard';
 import { Plus, SearchI, Bell, Menu, Settings, IconWrapUp } from '@/components/icons';
 import { fmtElapsed } from '@/components/TimeTracker/TimerButton';
+import { hasAccess, viewToFeatureId } from '@/lib/features';
+import UpgradePrompt from '@/components/UpgradePrompt';
 
 /* ─────────────────────────────────────────────────────────────
    joinViaToken — called when user lands via an invite link
@@ -1084,6 +1086,51 @@ export default function AppShell() {
     }
   };
 
+  /* ── Apply plan from URL params (e.g. /app?plan=custom&features=chat,wiki) ──
+     Runs when a user lands from the pricing page. Only founders can set the plan. */
+  useEffect(() => {
+    if (!workspace?.id || !member?.is_founder) return;
+    const planParam     = searchParams?.get('plan');
+    const featuresParam = searchParams?.get('features');
+    if (!planParam || !['basic', 'pro', 'custom'].includes(planParam)) return;
+
+    const newFeatures = planParam === 'custom' && featuresParam
+      ? featuresParam.split(',').filter(Boolean)
+      : undefined;
+
+    const updatedSettings = {
+      ...(workspace.settings ?? {}),
+      plan: planParam,
+      ...(newFeatures !== undefined ? { features: newFeatures } : {}),
+    };
+
+    supabase
+      .from('workspaces')
+      .update({ settings: updatedSettings })
+      .eq('id', workspace.id)
+      .select()
+      .single()
+      .then(({ data: updatedWs }) => {
+        if (!updatedWs) return;
+        setMemberships((prev) =>
+          prev.map((ms) =>
+            ms.workspace?.id === workspace.id ? { ...ms, workspace: updatedWs } : ms
+          )
+        );
+        // Remove plan params from URL so a reload doesn't re-apply them
+        const params = new URLSearchParams(window.location.search);
+        params.delete('plan');
+        params.delete('features');
+        router.replace(`/app${params.toString() ? `?${params.toString()}` : ''}`, { scroll: false });
+      });
+  }, [workspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ── Feature access helper ── */
+  const canAccess = useCallback(
+    (featureId) => hasAccess(workspace, featureId),
+    [workspace]
+  );
+
   /* ─────────────────────────────────────────────────────────
      Render states
   ───────────────────────────────────────────────────────── */
@@ -1143,6 +1190,7 @@ export default function AppShell() {
         chatUnread={chatUnread}
         activeTimer={activeTimer}
         focusSession={focusSession}
+        hasAccess={canAccess}
         onWrapUp={() => setShowWrapUp(true)}
         onThemeToggle={async () => {
           // Read current theme from DOM — most reliable source of truth
@@ -1276,7 +1324,14 @@ export default function AppShell() {
         )}
 
         {/* ── Main content ── */}
-        {view === 'whiteboard' ? (
+        {(() => {
+          const featureId = viewToFeatureId(view);
+          if (featureId && !canAccess(featureId)) {
+            return <UpgradePrompt featureId={featureId} />;
+          }
+          return null;
+        })()}
+        {(!viewToFeatureId(view) || canAccess(viewToFeatureId(view))) && (view === 'whiteboard' ? (
           <WhiteboardView
             workspace={workspace}
             user={user}
@@ -1429,7 +1484,7 @@ export default function AppShell() {
               ))}
             </div>
           </div>
-        )}
+        ))}
       </div>
 
       {/* ── Modals ── */}
