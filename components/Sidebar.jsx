@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { teamColor } from '@/lib/constants';
 import Avatar from '@/components/Avatar';
 import OrgSwitcher from '@/components/OrgSwitcher';
-import { Settings, LogOut, Moon, Sun, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard, IconDailyLog, IconTeamActivity, IconWrapUp } from '@/components/icons';
+import { Settings, LogOut, ListTodo, BookOpen, IconHash, IconFiles, IconBook, IconTimer, IconDashboard, IconCalendar, IconFocus, IconHabit, IconWhiteboard, IconDailyLog, IconTeamActivity } from '@/components/icons';
 
 export default function Sidebar({
   memberships,
@@ -30,10 +30,7 @@ export default function Sidebar({
   chatUnread,
   activeTimer,
   focusSession,
-  onWrapUp,
-  onThemeToggle,
 }) {
-  const isDark = member?.settings?.theme === 'dark';
   const totalUnread = Object.values(chatUnread || {}).reduce((s, n) => s + n, 0);
 
   const avatarColor = member?.settings?.avatarColor ?? '#3b82f6';
@@ -199,16 +196,8 @@ export default function Sidebar({
         )}
       </nav>
 
-      {/* Bottom: avatar + icon actions */}
+      {/* Bottom: avatar + sign out */}
       <div className="sidebar-bottom">
-        <button
-          className="ibtn"
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%' }}
-          onClick={onThemeToggle}
-        >
-          {isDark ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
         <button
           title="Profile & customize"
           style={{ background: 'none', border: 'none', cursor: 'pointer', borderRadius: 8, padding: 2 }}
@@ -216,16 +205,6 @@ export default function Sidebar({
         >
           <Avatar name={member?.full_name || user?.email} color={avatarColor} src={member?.settings?.avatar ?? null} size={32} />
         </button>
-        {onWrapUp && (
-          <button
-            className="ibtn"
-            title="Wrap up day"
-            style={{ padding: '6px', borderRadius: 8, background: 'var(--surface2)', border: '1px solid var(--border)', width: '100%' }}
-            onClick={onWrapUp}
-          >
-            <IconWrapUp size={18} />
-          </button>
-        )}
         <button
           className="ibtn"
           title="Sign out"

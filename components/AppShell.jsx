@@ -1145,16 +1145,25 @@ export default function AppShell() {
         focusSession={focusSession}
         onWrapUp={() => setShowWrapUp(true)}
         onThemeToggle={async () => {
+          // Read current theme from DOM — most reliable source of truth
+          const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+          const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+          // Apply immediately
+          document.documentElement.setAttribute('data-theme', newTheme);
+          // Persist to DB
           if (!member) return;
-          const newTheme = member.settings?.theme === 'dark' ? 'light' : 'dark';
           const { data: updated } = await supabase
             .from('members')
-            .update({ settings: { ...member.settings, theme: newTheme } })
+            .update({ settings: { ...(member.settings ?? {}), theme: newTheme } })
             .eq('id', member.id)
             .select()
             .single();
           if (updated) {
-            setMemberships((prev) => prev.map((m) => m.id === updated.id ? { ...m, settings: updated.settings } : m));
+            setMemberships((prev) => prev.map((ms) =>
+              ms.workspace?.id === activeWsId
+                ? { ...ms, member: { ...ms.member, settings: updated.settings } }
+                : ms
+            ));
           }
         }}
       />
