@@ -4820,6 +4820,61 @@ html, body { height: 100%; }
   text-transform: uppercase; font-weight: 700; margin-left: 4px; vertical-align: middle;
 }
 
+/* ── Plan for Tomorrow card ── */
+.plan-tomorrow-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 24px;
+}
+.plan-tomorrow-head {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 12px;
+}
+.plan-tomorrow-date { margin-left: auto; font-weight: 400; color: var(--text3); font-size: 12px; }
+
+.plan-tomorrow-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.plan-tomorrow-item { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+.plan-tomorrow-dot { color: var(--text3); font-size: 16px; line-height: 1; }
+.plan-tomorrow-text { flex: 1; }
+.plan-tomorrow-rm {
+  background: none; border: none; cursor: pointer; color: var(--text3); padding: 2px; border-radius: 4px;
+  display: flex; align-items: center; opacity: 0; transition: opacity 0.15s;
+}
+.plan-tomorrow-item:hover .plan-tomorrow-rm { opacity: 1; }
+.plan-tomorrow-rm:hover { color: var(--red); background: var(--red-bg); }
+
+.plan-tomorrow-input-row { display: flex; gap: 8px; align-items: center; }
+.plan-tomorrow-input {
+  flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text); font-size: 13px; outline: none;
+}
+.plan-tomorrow-input:focus { border-color: var(--border2); }
+.plan-tomorrow-input::placeholder { color: var(--text3); }
+.plan-tomorrow-add {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text2); cursor: pointer; display: flex;
+  align-items: center; justify-content: center; transition: background 0.15s;
+  flex-shrink: 0;
+}
+.plan-tomorrow-add:hover:not(:disabled) { background: var(--surface3); color: var(--text); }
+.plan-tomorrow-add:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.plan-tomorrow-cal-events {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.plan-tomorrow-cal-label { font-size: 11px; color: var(--text3); font-weight: 500; }
+.plan-cal-chip {
+  font-size: 11px; padding: 2px 8px; border-radius: 20px;
+  border: 1px solid; color: var(--text2); background: var(--surface2);
+}
+
+/* Calendar event rows inside plan column */
+.logs-cal-event-item { color: var(--text3); gap: 4px; }
+.logs-cal-event-item span { font-style: italic; font-size: 11px; }
+
 /* Plan items in table cell */
 .logs-plan-list { display: flex; flex-direction: column; gap: 3px; }
 .logs-plan-item { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--text2); }
