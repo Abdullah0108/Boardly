@@ -1057,20 +1057,32 @@ ${chunk}`;
     generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
   };
 
-  const r = await fetch(`${GEMINI_URL}?key=${GEMINI_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  // Retry up to 3 times with exponential backoff for rate limit errors
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise(res => setTimeout(res, 1500 * attempt));
 
-  if (!r.ok) throw new Error('Gemini API error: ' + r.status);
-  const data = await r.json();
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const r = await fetch(`${GEMINI_URL}?key=${GEMINI_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
 
-  // Extract JSON from markdown code block if present
-  const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})/);
-  if (!jsonMatch) throw new Error('No JSON in Gemini response');
-  return JSON.parse(jsonMatch[1]);
+    if (r.status === 429) {
+      lastError = new Error('Rate limit reached — please wait a moment and try again');
+      continue;
+    }
+    if (!r.ok) throw new Error('Gemini API error: ' + r.status);
+
+    const data = await r.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+    // Extract JSON from markdown code block if present
+    const jsonMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\{[\s\S]*\})/);
+    if (!jsonMatch) throw new Error('No JSON in Gemini response');
+    return JSON.parse(jsonMatch[1]);
+  }
+  throw lastError;
 }
 
 // ── Send message to meeting tab ────────────────────────────────────────────────

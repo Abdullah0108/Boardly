@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { IconTarget, IconFlame, IconShield, IconCheckSquare, IconTimer } from '@/components/icons';
 
 /* ─────────────────────────────────────────────────────────────
    Constants
@@ -767,7 +768,7 @@ function SessionComplete({ session, streak, onDone, onStartAnother }) {
         animation: 'focus-fade-in .4s ease',
       }}>
         {/* Trophy */}
-        <div style={{ fontSize: 64, marginBottom: 12 }}>🎯</div>
+        <div style={{ marginBottom: 16, color: '#fff', display: 'flex', justifyContent: 'center' }}><IconTarget size={56} /></div>
         <div style={{ fontSize: 28, fontWeight: 800, color: '#fff', marginBottom: 6 }}>
           Session Complete!
         </div>
@@ -781,10 +782,10 @@ function SessionComplete({ session, streak, onDone, onStartAnother }) {
           border: '1px solid rgba(255,255,255,0.08)',
           borderRadius: 14, padding: '16px 20px', marginBottom: 24, textAlign: 'left',
         }}>
-          {statRow('✓', 'Time focused', `${session.planned_duration}m`)}
-          {session.task_label && statRow('📋', 'Task', session.task_label)}
-          {statRow('🛡', 'Distractions blocked', session.distractions_blocked ?? 0)}
-          {statRow('🔥', 'Sessions today (streak)', streak)}
+          {statRow(<IconCheckSquare size={16} />, 'Time focused', `${session.planned_duration}m`)}
+          {session.task_label && statRow(<IconTimer size={16} />, 'Task', session.task_label)}
+          {statRow(<IconShield size={16} />, 'Distractions blocked', session.distractions_blocked ?? 0)}
+          {statRow(<IconFlame size={16} />, 'Sessions today (streak)', streak)}
         </div>
 
         {/* Actions */}

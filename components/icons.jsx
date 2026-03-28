@@ -700,3 +700,34 @@ export const IconLightbulb = ({ size = 14 }) => (
     <path d="M12 2a7 7 0 0 1 5 11.9c-.6.7-1 1.5-1 2.1H8c0-.6-.4-1.4-1-2.1A7 7 0 0 1 12 2z"/>
   </svg>
 );
+
+export const IconMoon = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+  </svg>
+);
+
+export const IconShield = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  </svg>
+);
+
+export const IconTarget = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>
+  </svg>
+);
+
+export const IconFlame = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c0 1.1-.9 2-2 2a5 5 0 0 1-5-5c0-3 2-5 4-7 .5 2 2 3.5 3.5 4.5z"/>
+    <path d="M15 11c1 1.5 2 3 2 5a5 5 0 0 1-10 0c0-1.1.4-2.1 1-3 .8 1 2 1.5 3 1.5s2-.7 2-1.5c0-1-.5-1.5-1-2l3-3z"/>
+  </svg>
+);
+
+export const IconCalendarDay = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01"/>
+  </svg>
+);

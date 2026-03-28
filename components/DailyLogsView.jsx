@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
+import { IconWrapUp, IconCheckSquare, IconEdit2, IconTimer, IconMoon, IconCalendarDay } from '@/components/icons';
 
 const fmtDate = (d) => {
   if (!d) return '';
@@ -18,9 +19,9 @@ const TODAY = () => new Date().toISOString().slice(0, 10);
 
 export default function DailyLogsView({ user, workspaceId }) {
   const [summaries, setSummaries] = useState([]);
-  const [plans,     setPlans]     = useState({});  // { date: plan }
+  const [plans,     setPlans]     = useState({});
   const [loading,   setLoading]   = useState(true);
-  const [expanded,  setExpanded]  = useState({});  // { date: bool }
+  const [expanded,  setExpanded]  = useState({});
 
   useEffect(() => {
     if (!user?.id || !workspaceId) return;
@@ -29,30 +30,14 @@ export default function DailyLogsView({ user, workspaceId }) {
 
   async function loadLogs() {
     setLoading(true);
-
     const [{ data: sums }, { data: plansData }] = await Promise.all([
-      supabase
-        .from('daily_summaries')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('workspace_id', workspaceId)
-        .order('date', { ascending: false })
-        .limit(60),
-      supabase
-        .from('daily_plans')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('workspace_id', workspaceId)
-        .order('date', { ascending: false })
-        .limit(60),
+      supabase.from('daily_summaries').select('*').eq('user_id', user.id).eq('workspace_id', workspaceId).order('date', { ascending: false }).limit(60),
+      supabase.from('daily_plans').select('*').eq('user_id', user.id).eq('workspace_id', workspaceId).order('date', { ascending: false }).limit(60),
     ]);
-
     setSummaries(sums || []);
     const planMap = {};
     (plansData || []).forEach((p) => { planMap[p.date] = p; });
     setPlans(planMap);
-
-    // Auto-expand most recent
     if (sums?.length) setExpanded({ [sums[0].date]: true });
     setLoading(false);
   }
@@ -61,7 +46,6 @@ export default function DailyLogsView({ user, workspaceId }) {
     setExpanded((prev) => ({ ...prev, [date]: !prev[date] }));
   }
 
-  // Build a full set of dates: summaries + plans (for dates that have plans but no summary)
   const allDates = [...new Set([
     ...summaries.map((s) => s.date),
     ...Object.keys(plans),
@@ -78,7 +62,7 @@ export default function DailyLogsView({ user, workspaceId }) {
 
       {allDates.length === 0 && (
         <div className="logs-empty">
-          <span style={{ fontSize: 36 }}>🌅</span>
+          <IconWrapUp size={40} />
           <div style={{ fontWeight: 600, marginTop: 12 }}>No logs yet</div>
           <div style={{ fontSize: 13, color: 'var(--text3)', marginTop: 6 }}>
             Complete your first daily wrap-up to start your history.
@@ -89,7 +73,6 @@ export default function DailyLogsView({ user, workspaceId }) {
       <div className="logs-timeline">
         {allDates.map((date) => {
           const summary = summaries.find((s) => s.date === date);
-          // Plan for this date (plan created the night before = date is "tomorrow" of that log)
           const plan = plans[date];
           const isOpen = expanded[date];
           const isToday = date === TODAY();
@@ -99,24 +82,24 @@ export default function DailyLogsView({ user, workspaceId }) {
             <div key={date} className={`log-card${isOpen ? ' open' : ''}`}>
               <button className="log-card-header" onClick={() => toggleExpand(date)}>
                 <div className="log-card-date">
-                  {isToday ? '📅 Today' : fmtDate(date)}
+                  {isToday ? <><IconCalendarDay size={13} />&nbsp;Today</> : fmtDate(date)}
                 </div>
                 <div className="log-card-meta">
                   {summary && (
                     <>
                       {totalTasks > 0 && (
                         <span className="log-meta-pill tasks">
-                          ✅ {totalTasks} task{totalTasks > 1 ? 's' : ''}
+                          <IconCheckSquare size={11} />&nbsp;{totalTasks} task{totalTasks > 1 ? 's' : ''}
                         </span>
                       )}
                       {summary.focus_minutes > 0 && (
                         <span className="log-meta-pill time">
-                          ⏱ {fmtMin(summary.focus_minutes)}
+                          <IconTimer size={11} />&nbsp;{fmtMin(summary.focus_minutes)}
                         </span>
                       )}
                     </>
                   )}
-                  {plan && <span className="log-meta-pill plan">🌙 plan</span>}
+                  {plan && <span className="log-meta-pill plan"><IconMoon size={11} />&nbsp;plan</span>}
                   {!summary && !plan && <span className="log-meta-pill empty">no entry</span>}
                 </div>
                 <span className="log-chevron">{isOpen ? '▲' : '▼'}</span>
@@ -126,37 +109,34 @@ export default function DailyLogsView({ user, workspaceId }) {
                 <div className="log-card-body">
                   {summary ? (
                     <>
-                      {/* Completed tasks */}
                       {totalTasks > 0 && (
                         <div className="log-section">
-                          <div className="log-section-label">✅ Completed</div>
+                          <div className="log-section-label"><IconCheckSquare size={12} />&nbsp;Completed</div>
                           {(summary.completed_tasks || []).map((t, i) => (
                             <div key={i} className="log-task-row">
-                              <span className="log-task-check">✓</span>
+                              <span className="log-task-check">·</span>
                               <span className="log-task-text">{t.text || t}</span>
                             </div>
                           ))}
                           {(summary.manual_entries || []).map((e, i) => (
                             <div key={`m${i}`} className="log-task-row">
-                              <span className="log-task-check">✓</span>
+                              <span className="log-task-check">·</span>
                               <span className="log-task-text">{e}</span>
                             </div>
                           ))}
                         </div>
                       )}
 
-                      {/* Focus time */}
                       {summary.focus_minutes > 0 && (
                         <div className="log-section log-focus-row">
-                          <span>⏱️</span>
+                          <IconTimer size={13} />
                           <span>Logged <strong>{fmtMin(summary.focus_minutes)}</strong> of work</span>
                         </div>
                       )}
 
-                      {/* Reflection */}
                       {summary.reflection && (
                         <div className="log-section">
-                          <div className="log-section-label">📝 Reflection</div>
+                          <div className="log-section-label"><IconEdit2 size={12} />&nbsp;Reflection</div>
                           <div className="log-reflection">{summary.reflection}</div>
                         </div>
                       )}
@@ -165,11 +145,11 @@ export default function DailyLogsView({ user, workspaceId }) {
                     <div className="log-empty-note">No wrap-up recorded for this day</div>
                   )}
 
-                  {/* Plan (private) */}
                   {plan && (plan.items || []).filter((it) => it.text).length > 0 && (
                     <div className="log-section log-plan-section">
                       <div className="log-section-label log-plan-label">
-                        🌙 Plan for this day <span className="log-private-badge">private</span>
+                        <IconMoon size={12} />&nbsp;Plan for this day
+                        <span className="log-private-badge">private</span>
                       </div>
                       {plan.items.filter((it) => it.text).map((it, i) => (
                         <div key={i} className="log-plan-row">

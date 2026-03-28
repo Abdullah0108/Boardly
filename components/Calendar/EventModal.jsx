@@ -14,11 +14,11 @@ import {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const TYPE_OPTIONS = [
-  { value: 'event',      label: '📅 Event' },
-  { value: 'meeting',    label: '🤝 Meeting' },
-  { value: 'work_block', label: '🧱 Work Block' },
-  { value: 'reminder',   label: '🔔 Reminder' },
-  { value: 'milestone',  label: '🏁 Milestone' },
+  { value: 'event',      label: 'Event' },
+  { value: 'meeting',    label: 'Meeting' },
+  { value: 'work_block', label: 'Work Block' },
+  { value: 'reminder',   label: 'Reminder' },
+  { value: 'milestone',  label: 'Milestone' },
 ];
 
 const RECUR_OPTIONS = [

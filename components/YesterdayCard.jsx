@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { IconWrapUp, IconMoon, IconTimer } from '@/components/icons';
 
 const fmtMin = (m) => {
   if (!m) return null;
@@ -25,25 +26,25 @@ export default function YesterdayCard({ summary, plan, onStartDay, onDismiss }) 
           className="yesterday-dismiss"
           onClick={() => { setDismissed(true); onDismiss?.(); }}
           title="Dismiss"
-        >✕</button>
+        >×</button>
       </div>
 
       <div className="yesterday-card-body">
         {/* Yesterday's summary */}
         <div className="yesterday-col">
-          <div className="yesterday-col-label">🌅 Yesterday</div>
+          <div className="yesterday-col-label"><IconWrapUp size={13} />&nbsp;Yesterday</div>
 
           {completedCount > 0 ? (
             <div className="yesterday-tasks">
               {(summary.completed_tasks || []).slice(0, 4).map((t, i) => (
                 <div key={i} className="yesterday-task-row">
-                  <span className="yesterday-check">✓</span>
+                  <span className="yesterday-check">·</span>
                   <span className="yesterday-task-text">{t.text || t}</span>
                 </div>
               ))}
               {(summary.manual_entries || []).slice(0, 2).map((e, i) => (
                 <div key={`m${i}`} className="yesterday-task-row">
-                  <span className="yesterday-check">✓</span>
+                  <span className="yesterday-check">·</span>
                   <span className="yesterday-task-text">{e}</span>
                 </div>
               ))}
@@ -57,7 +58,7 @@ export default function YesterdayCard({ summary, plan, onStartDay, onDismiss }) 
 
           {summary?.focus_minutes > 0 && (
             <div className="yesterday-focus">
-              ⏱ {fmtMin(summary.focus_minutes)} logged
+              <IconTimer size={12} />&nbsp;{fmtMin(summary.focus_minutes)} logged
             </div>
           )}
           {summary?.reflection && (
@@ -68,9 +69,9 @@ export default function YesterdayCard({ summary, plan, onStartDay, onDismiss }) 
         {/* Divider */}
         <div className="yesterday-divider" />
 
-        {/* Tomorrow's plan */}
+        {/* Today's plan */}
         <div className="yesterday-col">
-          <div className="yesterday-col-label">🌙 Plan for today</div>
+          <div className="yesterday-col-label"><IconMoon size={13} />&nbsp;Plan for today</div>
           {planItems.length > 0 ? (
             <div className="yesterday-plan-list">
               {planItems.slice(0, 5).map((it, i) => (
