@@ -1,15 +1,15 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { IconWrapUp, IconCheckSquare, IconEdit2, IconTimer, IconMoon, IconCalendarDay } from '@/components/icons';
+import { IconWrapUp, IconTimer } from '@/components/icons';
 
 const fmtDate = (d) => {
   if (!d) return '';
   const dt = new Date(d + 'T12:00:00');
-  return dt.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 };
 const fmtMin = (m) => {
-  if (!m) return null;
+  if (!m) return '—';
   const h = Math.floor(m / 60), mins = m % 60;
   if (h && mins) return `${h}h ${mins}m`;
   if (h)         return `${h}h`;
@@ -21,7 +21,6 @@ export default function DailyLogsView({ user, workspaceId }) {
   const [summaries, setSummaries] = useState([]);
   const [plans,     setPlans]     = useState({});
   const [loading,   setLoading]   = useState(true);
-  const [expanded,  setExpanded]  = useState({});
 
   useEffect(() => {
     if (!user?.id || !workspaceId) return;
@@ -38,12 +37,7 @@ export default function DailyLogsView({ user, workspaceId }) {
     const planMap = {};
     (plansData || []).forEach((p) => { planMap[p.date] = p; });
     setPlans(planMap);
-    if (sums?.length) setExpanded({ [sums[0].date]: true });
     setLoading(false);
-  }
-
-  function toggleExpand(date) {
-    setExpanded((prev) => ({ ...prev, [date]: !prev[date] }));
   }
 
   const allDates = [...new Set([
@@ -60,7 +54,7 @@ export default function DailyLogsView({ user, workspaceId }) {
         <div className="logs-subtitle">Your personal history — only visible to you</div>
       </div>
 
-      {allDates.length === 0 && (
+      {allDates.length === 0 ? (
         <div className="logs-empty">
           <IconWrapUp size={40} />
           <div style={{ fontWeight: 600, marginTop: 12 }}>No logs yet</div>
@@ -68,103 +62,105 @@ export default function DailyLogsView({ user, workspaceId }) {
             Complete your first daily wrap-up to start your history.
           </div>
         </div>
-      )}
+      ) : (
+        <table className="logs-table">
+          <thead>
+            <tr>
+              <th className="logs-th">Date</th>
+              <th className="logs-th">Completed</th>
+              <th className="logs-th">Focus</th>
+              <th className="logs-th">Reflection</th>
+              <th className="logs-th">Plan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {allDates.map((date) => {
+              const summary   = summaries.find((s) => s.date === date);
+              const plan      = plans[date];
+              const isToday   = date === TODAY();
+              const tasks     = [...(summary?.completed_tasks || []), ...(summary?.manual_entries || []).map((e) => ({ text: e }))];
+              const planItems = (plan?.items || []).filter((it) => it.text);
 
-      <div className="logs-timeline">
-        {allDates.map((date) => {
-          const summary = summaries.find((s) => s.date === date);
-          const plan = plans[date];
-          const isOpen = expanded[date];
-          const isToday = date === TODAY();
-          const totalTasks = (summary?.completed_tasks?.length || 0) + (summary?.manual_entries?.length || 0);
+              return (
+                <tr key={date} className="logs-tr">
 
-          return (
-            <div key={date} className={`log-card${isOpen ? ' open' : ''}`}>
-              <button className="log-card-header" onClick={() => toggleExpand(date)}>
-                <div className="log-card-date">
-                  {isToday ? <><IconCalendarDay size={13} />&nbsp;Today</> : fmtDate(date)}
-                </div>
-                <div className="log-card-meta">
-                  {summary && (
-                    <>
-                      {totalTasks > 0 && (
-                        <span className="log-meta-pill tasks">
-                          <IconCheckSquare size={11} />&nbsp;{totalTasks} task{totalTasks > 1 ? 's' : ''}
-                        </span>
+                  {/* Date */}
+                  <td className="logs-td" data-label="Date">
+                    <div className="logs-td-date">
+                      {isToday ? (
+                        <span style={{ fontWeight: 700 }}>Today</span>
+                      ) : (
+                        <span>{fmtDate(date)}</span>
                       )}
-                      {summary.focus_minutes > 0 && (
-                        <span className="log-meta-pill time">
-                          <IconTimer size={11} />&nbsp;{fmtMin(summary.focus_minutes)}
-                        </span>
-                      )}
-                    </>
-                  )}
-                  {plan && <span className="log-meta-pill plan"><IconMoon size={11} />&nbsp;plan</span>}
-                  {!summary && !plan && <span className="log-meta-pill empty">no entry</span>}
-                </div>
-                <span className="log-chevron">{isOpen ? '▲' : '▼'}</span>
-              </button>
+                    </div>
+                  </td>
 
-              {isOpen && (
-                <div className="log-card-body">
-                  {summary ? (
-                    <>
-                      {totalTasks > 0 && (
-                        <div className="log-section">
-                          <div className="log-section-label"><IconCheckSquare size={12} />&nbsp;Completed</div>
-                          {(summary.completed_tasks || []).map((t, i) => (
-                            <div key={i} className="log-task-row">
-                              <span className="log-task-check">·</span>
-                              <span className="log-task-text">{t.text || t}</span>
-                            </div>
-                          ))}
-                          {(summary.manual_entries || []).map((e, i) => (
-                            <div key={`m${i}`} className="log-task-row">
-                              <span className="log-task-check">·</span>
-                              <span className="log-task-text">{e}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                  {/* Tasks */}
+                  <td className="logs-td" data-label="Completed">
+                    {tasks.length > 0 ? (
+                      <div className="logs-task-list">
+                        {tasks.slice(0, 4).map((t, i) => (
+                          <div key={i} className="logs-task-item">
+                            <span className="logs-task-dot">·</span>
+                            <span>{t.text || t}</span>
+                          </div>
+                        ))}
+                        {tasks.length > 4 && (
+                          <div className="logs-task-more">+{tasks.length - 4} more</div>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="log-empty-note">—</span>
+                    )}
+                  </td>
 
-                      {summary.focus_minutes > 0 && (
-                        <div className="log-section log-focus-row">
-                          <IconTimer size={13} />
-                          <span>Logged <strong>{fmtMin(summary.focus_minutes)}</strong> of work</span>
-                        </div>
-                      )}
+                  {/* Focus */}
+                  <td className="logs-td" data-label="Focus">
+                    {summary?.focus_minutes > 0 ? (
+                      <div className="logs-td-focus">
+                        <IconTimer size={12} />
+                        {fmtMin(summary.focus_minutes)}
+                      </div>
+                    ) : (
+                      <span className="log-empty-note">—</span>
+                    )}
+                  </td>
 
-                      {summary.reflection && (
-                        <div className="log-section">
-                          <div className="log-section-label"><IconEdit2 size={12} />&nbsp;Reflection</div>
-                          <div className="log-reflection">{summary.reflection}</div>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="log-empty-note">No wrap-up recorded for this day</div>
-                  )}
+                  {/* Reflection */}
+                  <td className="logs-td" data-label="Reflection">
+                    {summary?.reflection ? (
+                      <div className="logs-reflection-text">{summary.reflection}</div>
+                    ) : (
+                      <span className="log-empty-note">—</span>
+                    )}
+                  </td>
 
-                  {plan && (plan.items || []).filter((it) => it.text).length > 0 && (
-                    <div className="log-section log-plan-section">
-                      <div className="log-section-label log-plan-label">
-                        <IconMoon size={12} />&nbsp;Plan for this day
+                  {/* Plan */}
+                  <td className="logs-td" data-label="Plan">
+                    {planItems.length > 0 ? (
+                      <div className="logs-plan-list">
+                        {planItems.slice(0, 3).map((it, i) => (
+                          <div key={i} className="logs-plan-item">
+                            <span className="logs-plan-bullet">·</span>
+                            <span>{it.text}</span>
+                          </div>
+                        ))}
+                        {planItems.length > 3 && (
+                          <div className="logs-task-more">+{planItems.length - 3} more</div>
+                        )}
                         <span className="log-private-badge">private</span>
                       </div>
-                      {plan.items.filter((it) => it.text).map((it, i) => (
-                        <div key={i} className="log-plan-row">
-                          <span className="log-plan-bullet">·</span>
-                          <span className="log-plan-text">{it.text}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                    ) : (
+                      <span className="log-empty-note">—</span>
+                    )}
+                  </td>
+
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
