@@ -1144,6 +1144,19 @@ export default function AppShell() {
         activeTimer={activeTimer}
         focusSession={focusSession}
         onWrapUp={() => setShowWrapUp(true)}
+        onThemeToggle={async () => {
+          if (!member) return;
+          const newTheme = member.settings?.theme === 'dark' ? 'light' : 'dark';
+          const { data: updated } = await supabase
+            .from('members')
+            .update({ settings: { ...member.settings, theme: newTheme } })
+            .eq('id', member.id)
+            .select()
+            .single();
+          if (updated) {
+            setMemberships((prev) => prev.map((m) => m.id === updated.id ? { ...m, settings: updated.settings } : m));
+          }
+        }}
       />
 
       <div className="main">
