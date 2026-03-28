@@ -74,7 +74,7 @@ export default function Sidebar({
               <div className="team-dot" style={{ background: teamColor(colorIdx >= 0 ? colorIdx : i) }}>
                 {t.name[0]?.toUpperCase()}
               </div>
-              <span className="team-dot-label">{t.name}</span>
+              <span className="team-dot-label">Tickets</span>
             </button>
           );
         })}
